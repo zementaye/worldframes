@@ -1,0 +1,17 @@
+import { neon } from '@neondatabase/serverless';
+
+export const sql = neon(process.env.DATABASE_URL);
+
+let ready;
+export function init() {
+  ready ??= sql`
+    create table if not exists memories (
+      id serial primary key,
+      country_code text not null,
+      country_name text not null,
+      person_name text,
+      image bytea not null,
+      created_at timestamptz not null default now()
+    )`;
+  return ready;
+}
