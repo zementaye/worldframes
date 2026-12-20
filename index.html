@@ -41,8 +41,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .flag{width:28px;height:19px;object-fit:cover;border-radius:2px;cursor:pointer;box-shadow:0 0 0 1px #0006;transition:transform .15s,opacity .2s}
 .flag:hover{transform:scale(1.5)}
 .flag.done{box-shadow:0 0 0 2px var(--gold),0 0 8px var(--gold)}
-.tip{position:fixed;left:0;top:0;display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--card);border:1px solid var(--line);border-radius:8px;font-size:14px;pointer-events:none;z-index:4;white-space:nowrap}
-.tip img{width:24px;height:16px;object-fit:cover;border-radius:2px}
+.tip{position:fixed;left:0;top:0;display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--card);border:1px solid var(--line);border-radius:8px;font-size:15px;font-weight:700;pointer-events:none;z-index:7;white-space:nowrap;box-shadow:0 4px 14px #0006}
+.tip img{width:26px;height:18px;object-fit:cover;border-radius:2px}
 .cam{position:fixed;inset:0;background:#030a12ee;display:grid;place-items:center;padding:16px;z-index:5}
 .camBox{width:min(520px,100%);background:var(--bg);color:var(--ink);border-radius:14px;padding:16px;border:1px solid var(--line)}
 .camBox video,.camBox img{width:100%;max-height:56vh;object-fit:cover;border-radius:10px;background:#000;display:block}
@@ -139,24 +139,35 @@ ctl.autoRotate = true; ctl.autoRotateSpeed = 0.35; ctl.minDistance = 130; ctl.ma
 $('globe').addEventListener('pointerdown', () => (ctl.autoRotate = false));
 addEventListener('resize', () => world.width(innerWidth).height(innerHeight));
 
-// hover tooltip (cheap: a hit test, no 3D updates)
-let lastMove = 0, tipF = null;
-$('globe').addEventListener('pointermove', (e) => {
-  const n = performance.now(); if (n - lastMove < 50) return; lastMove = n;
-  const c = e.buttons ? null : world.toGlobeCoords(e.clientX, e.clientY);
+// hover tooltip: country name follows the cursor
+let mx = 0, my = 0, tipF = null, lastProbe = 0, probeT = null;
+function hideTip() { $('tip').classList.add('hidden'); tipF = null; $('globe').style.cursor = 'grab'; }
+function probe() {
+  let c = null;
+  try { c = world.toGlobeCoords(mx, my); } catch (err) {}
   const f = c ? hit(c.lat, c.lng) : null;
-  $('globe').style.cursor = f ? 'pointer' : 'grab';
+  if (!f) return hideTip();
+  $('globe').style.cursor = 'pointer';
   const tip = $('tip');
-  if (!f) { tip.classList.add('hidden'); tipF = null; return; }
   if (f !== tipF) {
     tipF = f; tip.textContent = '';
     const code = codeOf(f);
-    if (code) { const i = document.createElement('img'); i.src = flagSrc(code); i.alt = ''; tip.append(i); }
-    tip.append(f.properties.name);
+    if (code && FLAGS[code]) { const i = document.createElement('img'); i.src = flagSrc(code); i.alt = ''; tip.append(i); }
+    const s = document.createElement('span'); s.textContent = f.properties.name; tip.append(s);
   }
-  tip.style.transform = `translate(${e.clientX + 14}px,${e.clientY + 14}px)`;
+  tip.style.transform = `translate(${mx + 16}px,${my + 16}px)`;
   tip.classList.remove('hidden');
-});
+}
+addEventListener('pointermove', (e) => {
+  mx = e.clientX; my = e.clientY;
+  const tip = $('tip');
+  if (!tip.classList.contains('hidden')) tip.style.transform = `translate(${mx + 16}px,${my + 16}px)`;
+  if (e.buttons || (e.target.closest && e.target.closest('#panel,#cam,#lb'))) return hideTip();
+  clearTimeout(probeT); probeT = setTimeout(probe, 60);   // settle on the final position
+  const n = performance.now();
+  if (n - lastProbe >= 40) { lastProbe = n; probe(); }
+}, true);
+document.addEventListener('pointerleave', hideTip);
 
 // texture: muted flag tint for every country, full colour + gold outline once collected
 const W = 4096, H = 2048, flagImgs = {};
