@@ -38,6 +38,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .lb{position:fixed;inset:0;background:#000d;display:grid;place-items:center;z-index:6;padding:16px;cursor:zoom-out}
 .lb img{max-width:100%;max-height:92vh;border-radius:10px}
 .gallery figcaption{padding:6px 8px;font-size:12px;color:var(--mut)}
+.gallery figure{position:relative}
+.gallery .del{position:absolute;top:6px;right:6px;padding:4px 9px;font-size:12px;border-radius:999px;background:#000a;color:#fff;border:1px solid #fff4}
+.gallery .del.sure{background:#c0392b;border-color:#c0392b}
 .flag{width:28px;height:19px;object-fit:cover;border-radius:2px;cursor:pointer;box-shadow:0 0 0 1px #0006;transition:transform .15s,opacity .2s}
 .flag:hover{transform:scale(1.5)}
 .flag.done{box-shadow:0 0 0 2px var(--gold),0 0 8px var(--gold)}
@@ -111,7 +114,7 @@ let cache = [];
 const all = async () => {
   try {
     const r = await fetch('/api/memories');
-    if (r.ok) cache = (await r.json()).map((m) => ({ code: m.country_code, name: m.country_name, person: m.person_name, img: '/api/photo?id=' + m.id, at: m.at }));
+    if (r.ok) cache = (await r.json()).map((m) => ({ code: m.country_code, name: m.country_name, person: m.person_name, img: '/api/photo?id=' + m.id, id: m.id, at: m.at }));
   } catch (e) {}
   return cache;
 };
@@ -119,6 +122,20 @@ const add = async (row) => {
   const r = await fetch('/api/memories', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: row.code, name: row.name, person: row.person, image: row.img }) });
   if (!r.ok) throw new Error((await r.text()) || 'Save failed');
 };
+
+// ---- admin delete (passcode is checked on the server) ----
+let adminPass = null;
+try { adminPass = sessionStorage.getItem('wfAdmin'); } catch (e) {}
+const adminCheck = async (pass) => { try { return (await fetch('/api/memories?id=0', { method: 'DELETE', headers: { 'x-admin-passcode': pass } })).status === 204; } catch (e) { return false; } };
+const del = async (id) => {
+  const r = await fetch('/api/memories?id=' + id, { method: 'DELETE', headers: { 'x-admin-passcode': adminPass || '' } });
+  if (r.status === 401) { adminPass = null; try { sessionStorage.removeItem('wfAdmin'); } catch (e) {} throw new Error('Wrong passcode'); }
+  if (!r.ok) throw new Error((await r.text()) || 'Delete failed');
+};
+(async () => {
+  if (location.hash !== '#admin') return;
+  if (!adminPass) { const p = prompt('Admin passcode'); if (!p) return; if (!(await adminCheck(p))) { alert('Wrong passcode, or ADMIN_PASSCODE is not set on Vercel.'); return; } adminPass = p; try { sessionStorage.setItem('wfAdmin', p); } catch (e) {} }
+})();
 
 // ---- globe: one textured sphere, no per-country 3D shapes ----
 const feats = COUNTRIES.map((c) => ({ type: 'Feature', properties: { code: c.c && c.c.toLowerCase(), name: c.n }, geometry: c.g }));
@@ -242,7 +259,20 @@ async function gallery(code) {
     i.src = r.img; i.alt = 'Photo from ' + r.name; c.textContent = r.person || 'Unnamed friend';
     if (n === 0) f.className = 'first';
     i.onclick = () => { $('lbImg').src = r.img; $('lb').classList.remove('hidden'); };
-    f.append(i, c); $('gallery').append(f);
+    f.append(i, c);
+    if (adminPass && r.id) {
+      const b = document.createElement('button'); b.className = 'del'; b.textContent = 'Delete'; b.setAttribute('aria-label', 'Delete this photo');
+      let t;
+      b.onclick = async (e) => {
+        e.stopPropagation();
+        if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Tap again to delete'; t = setTimeout(() => { b.classList.remove('sure'); b.textContent = 'Delete'; }, 3000); return; }
+        clearTimeout(t); b.disabled = true;
+        try { await del(r.id); await Promise.all([gallery(code), refresh()]); }
+        catch (err) { alert(err.message); gallery(code); }
+      };
+      f.append(b);
+    }
+    $('gallery').append(f);
   });
 }
 let cur = null;

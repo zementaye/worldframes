@@ -1,4 +1,13 @@
+import { timingSafeEqual } from 'node:crypto';
 import { sql, init } from './_db.js';
+
+function isAdmin(req) {
+  const expected = process.env.ADMIN_PASSCODE;
+  const given = req.headers['x-admin-passcode'];
+  if (!expected || typeof given !== 'string') return false;
+  const a = Buffer.from(given), b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 export default async function handler(req, res) {
   try {
@@ -30,7 +39,17 @@ export default async function handler(req, res) {
       return res.status(201).json({ ok: true });
     }
 
-    res.setHeader('Allow', 'GET, POST');
+    if (req.method === 'DELETE') {
+      if (!process.env.ADMIN_PASSCODE) return res.status(503).send('Admin passcode is not set');
+      if (!isAdmin(req)) return res.status(401).send('Wrong passcode');
+      const id = Number(req.query.id);
+      if (!Number.isInteger(id) || id < 0) return res.status(400).send('Bad id');
+      if (id === 0) return res.status(204).end(); // passcode check only
+      await sql`delete from memories where id = ${id}`;
+      return res.status(200).json({ ok: true });
+    }
+
+    res.setHeader('Allow', 'GET, POST, DELETE');
     return res.status(405).send('Method not allowed');
   } catch (err) {
     console.error(err);
