@@ -139,12 +139,24 @@ ctl.autoRotate = true; ctl.autoRotateSpeed = 0.35; ctl.minDistance = 130; ctl.ma
 $('globe').addEventListener('pointerdown', () => (ctl.autoRotate = false));
 addEventListener('resize', () => world.width(innerWidth).height(innerHeight));
 
+// screen position -> lat/lng on the globe (own ray cast; the library helper returns nothing here)
+function screenToGeo(x, y) {
+  const cam = world.camera(), o = cam.position;
+  const r = world.renderer().domElement.getBoundingClientRect();
+  const p = new o.constructor(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1, 0.5).unproject(cam);
+  let dx = p.x - o.x, dy = p.y - o.y, dz = p.z - o.z;
+  const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l;
+  const b = o.x * dx + o.y * dy + o.z * dz, c = o.x * o.x + o.y * o.y + o.z * o.z - 10000, d = b * b - c;
+  if (d < 0) return null;
+  const s = -b - Math.sqrt(d);
+  return world.toGeoCoords({ x: o.x + dx * s, y: o.y + dy * s, z: o.z + dz * s });
+}
 // hover tooltip: country name follows the cursor
 let mx = 0, my = 0, tipF = null, lastProbe = 0, probeT = null;
 function hideTip() { $('tip').classList.add('hidden'); tipF = null; $('globe').style.cursor = 'grab'; }
 function probe() {
   let c = null;
-  try { c = world.toGlobeCoords(mx, my); } catch (err) {}
+  try { c = screenToGeo(mx, my); } catch (err) {}
   const f = c ? hit(c.lat, c.lng) : null;
   if (!f) return hideTip();
   $('globe').style.cursor = 'pointer';
