@@ -5,7 +5,10 @@ export default async function handler(req, res) {
     await init();
     const id = Number(req.query.id);
     if (!Number.isInteger(id)) return res.status(400).send('Bad id');
-    const rows = await sql`select encode(image, 'base64') as b64 from memories where id = ${id}`;
+    // ?t=1 asks for the small thumbnail; older photos without one fall back to the full image
+    const rows = req.query.t
+      ? await sql`select encode(coalesce(thumb, image), 'base64') as b64 from memories where id = ${id}`
+      : await sql`select encode(image, 'base64') as b64 from memories where id = ${id}`;
     if (!rows.length) return res.status(404).send('Not found');
     res.setHeader('Content-Type', 'image/jpeg');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');

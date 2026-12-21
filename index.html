@@ -50,13 +50,25 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .flag{width:28px;height:19px;object-fit:cover;border-radius:2px;cursor:pointer;box-shadow:0 0 0 1px #0006;transition:transform .15s,opacity .2s}
 .flag:hover{transform:scale(1.5)}
 .flag.done{box-shadow:0 0 0 2px var(--gold),0 0 8px var(--gold)}
-.search{position:fixed;top:calc(env(safe-area-inset-top,0px) + 82px);left:20px;width:min(290px,calc(100% - 40px));z-index:3}
+.search{position:fixed;top:calc(env(safe-area-inset-top,0px) + 82px);left:20px;width:min(290px,calc(100% - 40px));z-index:4}
 .search input{width:100%;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;backdrop-filter:blur(8px)}
-.res{list-style:none;margin:6px 0 0;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(8px);max-height:min(46vh,340px);overflow-y:auto}
+.res{position:absolute;left:0;right:0;list-style:none;margin:6px 0 0;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(8px);max-height:min(46vh,340px);overflow-y:auto}
 .res li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;cursor:pointer}
 .res li img{width:26px;height:18px;object-fit:cover;border-radius:2px}
 .res li.on,.res li:hover{background:var(--btn);color:var(--btnink)}
 .res .none{cursor:default;color:var(--mut)}
+.tools{position:fixed;top:calc(env(safe-area-inset-top,0px) + 134px);left:20px;display:flex;flex-wrap:wrap;gap:6px;width:min(340px,calc(100% - 40px));z-index:3}
+.tools button{padding:6px 10px;font-size:13px;background:var(--card);backdrop-filter:blur(8px)}
+.tools button[aria-pressed=true]{background:var(--btn);color:var(--btnink);border-color:var(--btn)}
+.sheetBox{width:min(920px,100%);max-height:88vh;overflow:auto}
+.sheetBox h2{margin:0 0 12px;font-family:Georgia,serif}
+.crow{margin:12px 0}.crow b{display:flex;justify-content:space-between;font-weight:400;margin-bottom:4px}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.wall figure{margin:0;position:relative;cursor:zoom-in}
+.wall img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;display:block}
+.wall figcaption{position:absolute;left:4px;bottom:4px;background:#000a;color:#fff;font-size:12px;padding:2px 6px;border-radius:6px;display:flex;gap:4px;align-items:center}
+.wall figcaption img{width:16px;height:11px;aspect-ratio:auto;border-radius:2px}
 .tip{position:fixed;left:0;top:0;display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--card);border:1px solid var(--line);border-radius:8px;font-size:15px;font-weight:700;pointer-events:none;z-index:7;white-space:nowrap;box-shadow:0 4px 14px #0006}
 .tip img{width:26px;height:18px;object-fit:cover;border-radius:2px}
 .cam{position:fixed;inset:0;background:#030a12ee;display:grid;place-items:center;padding:16px;z-index:5}
@@ -76,6 +88,21 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
   <ul id="res" class="res hidden" role="listbox"></ul>
 </div>
 
+<div class="tools">
+  <button id="rndBtn">🎲 Random</button>
+  <button id="onlyBtn" aria-pressed="false">Collected only</button>
+  <button id="progBtn">Progress</button>
+  <button id="wallBtn">Photo wall</button>
+</div>
+
+<div id="sheet" class="cam hidden" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="camBox sheetBox">
+    <h2 id="sheetTitle"></h2>
+    <div id="sheetBody"></div>
+    <div class="row"><button id="sheetDl" class="primary hidden">Download collage</button><button id="sheetClose">Close</button></div>
+  </div>
+</div>
+
 <aside id="panel" class="panel hidden">
   <button class="close" id="closePanel" aria-label="Close panel">✕</button>
   <div class="who"><img id="pFlag" class="big" alt="" /><h2 id="pName"></h2></div>
@@ -85,10 +112,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
   <input id="file" type="file" accept="image/*" class="hidden" />
   <div id="gallery" class="gallery"></div>
   <div class="admin">
-    <button id="adminBtn" class="linkbtn">Admin</button>
+    <button id="adminBtn" class="linkbtn">Owner login</button>
     <div id="adminBox" class="hidden">
-      <input id="adminKey" type="password" placeholder="Admin key" autocomplete="off" aria-label="Admin key" />
-      <button id="adminGo" class="primary">Unlock delete</button>
+      <input id="adminKey" type="password" placeholder="Owner key" autocomplete="off" aria-label="Owner key" />
+      <button id="adminGo" class="primary">Log in</button>
     </div>
     <p id="adminMsg" class="muted"></p>
   </div>
@@ -129,12 +156,13 @@ let cache = [];
 const all = async () => {
   try {
     const r = await fetch('/api/memories');
-    if (r.ok) cache = (await r.json()).map((m) => ({ code: m.country_code, name: m.country_name, person: m.person_name, id: m.id, img: '/api/photo?id=' + m.id, at: m.at }));
+    if (r.ok) cache = (await r.json()).map((m) => ({ code: m.country_code, name: m.country_name, person: m.person_name, id: m.id, img: '/api/photo?id=' + m.id, thumb: '/api/photo?id=' + m.id + '&t=1', at: m.at }));
   } catch (e) {}
   return cache;
 };
 const add = async (row) => {
-  const r = await fetch('/api/memories', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: row.code, name: row.name, person: row.person, image: row.img }) });
+  const r = await fetch('/api/memories', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey }, body: JSON.stringify({ code: row.code, name: row.name, person: row.person, image: row.img, thumb: row.thumb }) });
+  if (r.status === 401) { adminKey = ''; try { localStorage.removeItem('wfAdmin'); } catch (e) {} adminUI(); throw new Error('key'); }
   if (!r.ok) throw new Error((await r.text()) || 'Save failed');
 };
 
@@ -165,6 +193,7 @@ function hit(lat, lng) {
   return null;
 }
 
+let onlyCollected = false;
 let visited = new Set(), selected = null, texReady = false, texKey = '';
 const world = Globe()($('globe'));
 world.backgroundColor(css('--bg')).showAtmosphere(true).atmosphereColor(css('--gold'))
@@ -219,7 +248,9 @@ addEventListener('pointermove', (e) => {
 document.addEventListener('pointerleave', hideTip);
 
 // texture: muted flag tint for every country, full colour + gold outline once collected
-const W = 4096, H = 2048, flagImgs = {};
+let maxTex = 4096;
+try { maxTex = world.renderer().capabilities.maxTextureSize; } catch (e) {}
+const W = maxTex >= 8192 && innerWidth > 900 ? 8192 : 4096, H = W / 2, flagImgs = {};
 function paintTexture() {
   const land = css('--land'), sea = css('--sea'), gold = css('--gold');
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -233,9 +264,9 @@ function paintTexture() {
       const x0 = px(q.x0), y0 = py(q.y1), w = Math.max(px(q.x1) - x0, 2), h = Math.max(py(q.y0) - y0, 2);
       x.save(); trace(q.p); x.clip('evenodd');
       x.fillStyle = land; x.fillRect(x0 - 2, y0 - 2, w + 4, h + 4);
-      if (im) { x.globalAlpha = full ? 1 : 0.3; x.drawImage(im, x0, y0, w, h); }
+      if (im) { x.globalAlpha = full ? 1 : onlyCollected ? 0 : 0.3; x.drawImage(im, x0, y0, w, h); }
       x.restore();
-      trace(q.p); x.strokeStyle = full ? gold : 'rgba(255,255,255,.3)'; x.lineWidth = full ? 3 : 1.2; x.stroke();
+      trace(q.p); x.strokeStyle = full ? gold : 'rgba(255,255,255,.3)'; x.lineWidth = (full ? 3 : 1.2) * (W / 4096); x.stroke();
     });
   });
   world.globeImageUrl(cv.toDataURL('image/jpeg', 0.9));
@@ -258,20 +289,21 @@ async function refresh() {
   refresh();
 })();
 
+function needKey() { $('adminBox').classList.remove('hidden'); $('adminMsg').textContent = 'Log in with your owner key to add photos.'; $('adminKey').focus(); }
 let adminKey = '';
-try { adminKey = sessionStorage.getItem('wfAdmin') || ''; } catch (e) {}
-function adminUI() { $('adminBtn').textContent = adminKey ? 'Lock admin' : 'Admin'; if (adminKey) $('adminBox').classList.add('hidden'); }
+try { adminKey = localStorage.getItem('wfAdmin') || ''; } catch (e) {}
+function adminUI() { $('adminBtn').textContent = adminKey ? 'Log out' : 'Owner login'; if (adminKey) $('adminBox').classList.add('hidden'); }
 $('adminBtn').onclick = () => {
-  if (adminKey) { adminKey = ''; try { sessionStorage.removeItem('wfAdmin'); } catch (e) {} adminUI(); $('adminMsg').textContent = ''; if (cur) gallery(cur.code); }
+  if (adminKey) { adminKey = ''; try { localStorage.removeItem('wfAdmin'); } catch (e) {} adminUI(); $('adminMsg').textContent = ''; if (cur) gallery(cur.code); }
   else $('adminBox').classList.toggle('hidden');
 };
 $('adminGo').onclick = async () => {
   const key = $('adminKey').value.trim(); if (!key) return;
   $('adminMsg').textContent = 'Checking…';
   const resp = await fetch('/api/memories?id=0', { method: 'DELETE', headers: { 'x-admin-key': key } });
-  if (!resp.ok) { $('adminMsg').textContent = resp.status === 403 ? 'Deleting isn’t enabled on the server yet.' : 'Wrong admin key.'; return; }
-  adminKey = key; try { sessionStorage.setItem('wfAdmin', key); } catch (e) {}
-  $('adminKey').value = ''; $('adminMsg').textContent = 'Unlocked. Tap ✕ on a photo to delete it.'; adminUI(); if (cur) gallery(cur.code);
+  if (!resp.ok) { $('adminMsg').textContent = resp.status === 403 ? 'The owner key isn’t set on the server yet.' : 'Wrong owner key.'; return; }
+  adminKey = key; try { localStorage.setItem('wfAdmin', key); } catch (e) {}
+  $('adminKey').value = ''; $('adminMsg').textContent = 'Logged in. You can add and delete photos.'; adminUI(); if (cur) gallery(cur.code);
 };
 adminUI();
 async function gallery(code) {
@@ -280,7 +312,7 @@ async function gallery(code) {
   $('gallery').innerHTML = '';
   rows.forEach((r, n) => {
     const f = document.createElement('figure'), i = document.createElement('img'), c = document.createElement('figcaption');
-    i.src = r.img; i.alt = 'Photo from ' + r.name; c.textContent = r.person || 'Unnamed friend';
+    i.src = n === 0 ? r.img : r.thumb; i.alt = 'Photo from ' + r.name; c.textContent = r.person || 'Unnamed friend';
     if (n === 0) f.className = 'first';
     if (adminKey) {
       const d = document.createElement('button');
@@ -288,7 +320,7 @@ async function gallery(code) {
       d.onclick = async () => {
         if (!confirm('Delete this photo for good?')) return;
         const resp = await fetch('/api/memories?id=' + r.id, { method: 'DELETE', headers: { 'x-admin-key': adminKey } });
-        if (!resp.ok) { $('adminMsg').textContent = resp.status === 401 ? 'Wrong admin key. Lock and unlock again.' : 'Couldn’t delete the photo.'; return; }
+        if (!resp.ok) { $('adminMsg').textContent = resp.status === 401 ? 'Owner key rejected. Log out and log in again.' : 'Couldn’t delete the photo.'; return; }
         $('adminMsg').textContent = 'Photo deleted.';
         await Promise.all([gallery(code), refresh()]);
       };
@@ -363,19 +395,81 @@ $('q').addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') { $('q').value = ''; showResults(); $('q').blur(); }
 });
 
+// ---- tools: random, collected only, progress, photo wall ----
+const CONT = {"af":"AS","ao":"AF","al":"EU","ae":"AS","ar":"SA","am":"AS","aq":"AN","au":"OC","at":"EU","az":"AS","bi":"AF","be":"EU","bj":"AF","bf":"AF","bd":"AS","bg":"EU","bs":"NA","ba":"EU","by":"EU","bz":"NA","bo":"SA","br":"SA","bn":"AS","bt":"AS","bw":"AF","cf":"AF","ca":"NA","ch":"EU","cl":"SA","cn":"AS","ci":"AF","cm":"AF","cd":"AF","cg":"AF","co":"SA","cr":"NA","cu":"NA","cy":"AS","cz":"EU","de":"EU","dj":"AF","dk":"EU","do":"NA","dz":"AF","ec":"SA","eg":"AF","er":"AF","es":"EU","ee":"EU","et":"AF","fi":"EU","fj":"OC","fk":"SA","fr":"EU","ga":"AF","gb":"EU","ge":"AS","gh":"AF","gn":"AF","gm":"AF","gw":"AF","gq":"AF","gr":"EU","gl":"NA","gt":"NA","gy":"SA","hn":"NA","hr":"EU","ht":"NA","hu":"EU","id":"AS","in":"AS","ie":"EU","ir":"AS","iq":"AS","is":"EU","il":"AS","it":"EU","jm":"NA","jo":"AS","jp":"AS","kz":"AS","ke":"AF","kg":"AS","kh":"AS","kr":"AS","xk":"EU","kw":"AS","la":"AS","lb":"AS","lr":"AF","ly":"AF","lk":"AS","ls":"AF","lt":"EU","lu":"EU","lv":"EU","ma":"AF","md":"EU","mg":"AF","mx":"NA","mk":"EU","ml":"AF","mm":"AS","me":"EU","mn":"AS","mz":"AF","mr":"AF","mw":"AF","my":"AS","na":"AF","nc":"OC","ne":"AF","ng":"AF","ni":"NA","nl":"EU","no":"EU","np":"AS","nz":"OC","om":"AS","pk":"AS","pa":"NA","pe":"SA","ph":"AS","pg":"OC","pl":"EU","pr":"NA","kp":"AS","pt":"EU","py":"SA","ps":"AS","qa":"AS","ro":"EU","ru":"EU","rw":"AF","eh":"AF","sa":"AS","sd":"AF","ss":"AF","sn":"AF","sb":"OC","sl":"AF","sv":"NA","so":"AF","rs":"EU","sr":"SA","sk":"EU","si":"EU","se":"EU","sz":"AF","sy":"AS","td":"AF","tg":"AF","th":"AS","tj":"AS","tm":"AS","tl":"AS","tt":"NA","tn":"AF","tr":"AS","tw":"AS","tz":"AF","ug":"AF","ua":"EU","uy":"SA","us":"NA","uz":"AS","ve":"SA","vn":"AS","vu":"OC","ye":"AS","za":"AF","zm":"AF","zw":"AF","ad":"EU","ag":"NA","bb":"NA","bh":"AS","cv":"AF","dm":"NA","fm":"OC","gd":"NA","ki":"OC","km":"AF","kn":"NA","lc":"NA","li":"EU","mc":"EU","mh":"OC","mt":"EU","mu":"AF","mv":"AS","nr":"OC","pw":"OC","sc":"AF","sg":"AS","sm":"EU","st":"AF","to":"OC","tv":"OC","va":"EU","vc":"NA","ws":"OC"};
+const CNAMES = { AF: 'Africa', AN: 'Antarctica', AS: 'Asia', EU: 'Europe', NA: 'North America', OC: 'Oceania', SA: 'South America' };
+const sheetEl = (title) => { $('sheetTitle').textContent = title; $('sheetBody').textContent = ''; $('sheetBody').className = ''; $('sheetDl').classList.add('hidden'); $('sheet').classList.remove('hidden'); };
+$('sheetClose').onclick = () => $('sheet').classList.add('hidden');
+addEventListener('keydown', (e) => { if (e.key === 'Escape') $('sheet').classList.add('hidden'); });
+$('rndBtn').onclick = () => {
+  const open = names.filter((c) => !visited.has(c.code));
+  const pool = open.length ? open : names;
+  openCountry(pool[Math.floor(Math.random() * pool.length)].f);
+};
+$('onlyBtn').onclick = () => { onlyCollected = !onlyCollected; $('onlyBtn').setAttribute('aria-pressed', String(onlyCollected)); paintTexture(); };
+function barRow(label, got, tot) {
+  const row = document.createElement('div'), b = document.createElement('b'), bar = document.createElement('div'), fill = document.createElement('i');
+  row.className = 'crow'; bar.className = 'bar';
+  b.append(label, `${got} / ${tot}`); fill.style.width = (tot ? (got / tot) * 100 : 0) + '%';
+  bar.append(fill); row.append(b, bar); return row;
+}
+$('progBtn').onclick = () => {
+  sheetEl('Your progress');
+  const tot = {}, got = {};
+  names.forEach((c) => { const k = CONT[c.code] || 'AS'; tot[k] = (tot[k] || 0) + 1; if (visited.has(c.code)) got[k] = (got[k] || 0) + 1; });
+  $('sheetBody').append(barRow('All countries', names.filter((c) => visited.has(c.code)).length, names.length));
+  Object.keys(CNAMES).forEach((k) => { if (tot[k]) $('sheetBody').append(barRow(CNAMES[k], got[k] || 0, tot[k])); });
+};
+let wallRows = [];
+$('wallBtn').onclick = async () => {
+  wallRows = (await all()).slice().reverse();
+  sheetEl(`Photo wall · ${wallRows.length} photo${wallRows.length === 1 ? '' : 's'}`);
+  const body = $('sheetBody'); body.className = 'wall';
+  if (!wallRows.length) { body.className = ''; body.textContent = 'No photos yet.'; return; }
+  wallRows.forEach((r) => {
+    const f = document.createElement('figure'), i = document.createElement('img'), c = document.createElement('figcaption');
+    i.src = r.thumb; i.loading = 'lazy'; i.alt = 'Photo from ' + r.name;
+    const fl = document.createElement('img'); fl.src = flagSrc(r.code); fl.alt = ''; c.append(fl, r.name);
+    f.onclick = () => { $('lbImg').src = r.img; $('lb').classList.remove('hidden'); };
+    f.append(i, c); body.append(f);
+  });
+  $('sheetDl').classList.remove('hidden');
+};
+$('sheetDl').onclick = async () => {
+  const rows = wallRows.slice(0, 60), cols = Math.min(6, Math.max(2, Math.ceil(Math.sqrt(rows.length)))), cw = 300, ch = 400, pad = 10, head = 120;
+  const cv = document.createElement('canvas'); cv.width = cols * (cw + pad) + pad; cv.height = head + Math.ceil(rows.length / cols) * (ch + pad) + pad;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#050f1a'; x.fillRect(0, 0, cv.width, cv.height);
+  x.fillStyle = '#f3efe6'; x.font = 'bold 54px Georgia, serif'; x.fillText('WorldFrames', pad + 20, 70);
+  x.fillStyle = '#9fb2c4'; x.font = '24px sans-serif'; x.fillText(`${new Set(rows.map((r) => r.code)).size} countries · ${rows.length} photos`, pad + 22, 104);
+  await Promise.all(rows.map((r, n) => new Promise((res) => {
+    const i = new Image();
+    i.onload = () => {
+      const dx = pad + (n % cols) * (cw + pad), dy = head + Math.floor(n / cols) * (ch + pad), s = Math.max(cw / i.width, ch / i.height), sw = cw / s, sh = ch / s;
+      x.drawImage(i, (i.width - sw) / 2, (i.height - sh) / 2, sw, sh, dx, dy, cw, ch);
+      x.fillStyle = '#000a'; x.fillRect(dx, dy + ch - 40, cw, 40);
+      x.fillStyle = '#fff'; x.font = '20px sans-serif'; x.fillText(r.name, dx + 12, dy + ch - 14);
+      res();
+    };
+    i.onerror = () => res(); i.src = r.img;
+  })));
+  cv.toBlob((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'worldframes-collage.png'; a.click(); }, 'image/png');
+};
+
 $('lb').onclick = () => $('lb').classList.add('hidden');
 addEventListener('keydown', (e) => { if (e.key === 'Escape') $('lb').classList.add('hidden'); });
 $('closePanel').onclick = () => { $('panel').classList.add('hidden'); selected = null; world.ringsData([]); };
 
 // ---- photos ----
-const shrink = (src) => new Promise((res) => {
+const shrink = (src, max = 720) => new Promise((res) => {
   const i = new Image();
-  i.onload = () => { const s = Math.min(1, 720 / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = i.width * s; c.height = i.height * s; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.8)); };
+  i.onload = () => { const s = Math.min(1, max / Math.max(i.width, i.height)), c = document.createElement('canvas'); c.width = i.width * s; c.height = i.height * s; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.8)); };
   i.onerror = () => res(null);
   i.src = src;
 });
 async function savePhoto(dataUrl, person) {
-  await add({ code: cur.code, name: cur.name, person: person || null, img: dataUrl, at: Date.now() });
+  const thumb = await shrink(dataUrl, 320);
+  await add({ code: cur.code, name: cur.name, person: person || null, img: dataUrl, thumb, at: Date.now() });
   await Promise.all([gallery(cur.code), refresh()]);
 }
 let stream = null, facing = 'user', shot = null;
@@ -390,7 +484,7 @@ async function openStream() {
   try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: false }); $('video').srcObject = stream; $('camMsg').textContent = ''; }
   catch { $('camMsg').textContent = 'Camera is blocked or unavailable. Allow camera access in your browser settings, or cancel and use “Add a photo from your device”.'; }
 }
-$('takeBtn').onclick = () => { $('saveName').textContent = cur.name; shot = null; ui(false); $('cam').classList.remove('hidden'); openStream(); };
+$('takeBtn').onclick = () => { if (!adminKey) return needKey(); $('saveName').textContent = cur.name; shot = null; ui(false); $('cam').classList.remove('hidden'); openStream(); };
 $('flip').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; openStream(); };
 $('camClose').onclick = () => { stop(); $('cam').classList.add('hidden'); };
 $('snap').onclick = async () => {
@@ -403,10 +497,10 @@ $('save').onclick = async () => {
   if (!shot) return;
   $('save').disabled = true; $('camMsg').textContent = 'Saving…';
   try { await savePhoto(shot, $('person').value.trim()); $('person').value = ''; stop(); $('cam').classList.add('hidden'); }
-  catch (e) { $('camMsg').textContent = 'Couldn’t save the photo. Check your connection and try again.'; }
+  catch (e) { $('camMsg').textContent = e.message === 'key' ? 'Owner key rejected. Cancel, log in again and retry.' : 'Couldn’t save the photo. Check your connection and try again.'; }
   $('save').disabled = false;
 };
-$('pickBtn').onclick = () => $('file').click();
+$('pickBtn').onclick = () => (adminKey ? $('file').click() : needKey());
 $('file').onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
   const url = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
