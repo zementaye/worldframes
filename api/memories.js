@@ -40,11 +40,13 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'DELETE') {
-      if (!process.env.ADMIN_PASSCODE) return res.status(503).send('Admin passcode is not set');
-      if (!isAdmin(req)) return res.status(401).send('Wrong passcode');
+      const key = process.env.ADMIN_KEY;
+      if (!key) return res.status(403).send('Deleting is not enabled');
+      const given = Buffer.from(String(req.headers['x-admin-key'] || ''));
+      const real = Buffer.from(key);
+      if (given.length !== real.length || !timingSafeEqual(given, real)) return res.status(401).send('Wrong admin key');
       const id = Number(req.query.id);
       if (!Number.isInteger(id) || id < 0) return res.status(400).send('Bad id');
-      if (id === 0) return res.status(204).end(); // passcode check only
       await sql`delete from memories where id = ${id}`;
       return res.status(200).json({ ok: true });
     }

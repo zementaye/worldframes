@@ -30,13 +30,17 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .panel .primary{width:100%;margin:12px 0 8px}
 .panel .ghost{width:100%;margin-bottom:16px}
 .gallery{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.gallery figure{margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.gallery figure{position:relative;margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .gallery img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}
 .gallery figure.first{grid-column:1/-1}
 .gallery figure.first img{aspect-ratio:3/4;max-height:62vh}
 .gallery img{cursor:zoom-in}
 .lb{position:fixed;inset:0;background:#000d;display:grid;place-items:center;z-index:6;padding:16px;cursor:zoom-out}
 .lb img{max-width:100%;max-height:92vh;border-radius:10px}
+.del{position:absolute;top:6px;right:6px;width:30px;height:30px;padding:0;border-radius:50%;background:#000b;color:#fff;border:1px solid #fff6;line-height:1}
+.admin{margin-top:24px;padding-top:12px;border-top:1px solid var(--line)}
+.linkbtn{border:none;padding:4px 0;color:var(--mut);text-decoration:underline;font-size:13px}
+.admin input{width:100%;margin:8px 0;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit}
 .gallery figcaption{padding:6px 8px;font-size:12px;color:var(--mut)}
 .gallery figure{position:relative}
 .gallery .del{position:absolute;top:6px;right:6px;padding:4px 9px;font-size:12px;border-radius:999px;background:#000a;color:#fff;border:1px solid #fff4}
@@ -78,6 +82,14 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
   <button id="pickBtn" class="ghost">Add a photo from your device</button>
   <input id="file" type="file" accept="image/*" capture="environment" class="hidden" />
   <div id="gallery" class="gallery"></div>
+  <div class="admin">
+    <button id="adminBtn" class="linkbtn">Admin</button>
+    <div id="adminBox" class="hidden">
+      <input id="adminKey" type="password" placeholder="Admin key" autocomplete="off" aria-label="Admin key" />
+      <button id="adminGo" class="primary">Unlock delete</button>
+    </div>
+    <p id="adminMsg" class="muted"></p>
+  </div>
 </aside>
 
 <div id="lb" class="lb hidden"><img id="lbImg" alt="Photo" /></div>
@@ -114,7 +126,7 @@ let cache = [];
 const all = async () => {
   try {
     const r = await fetch('/api/memories');
-    if (r.ok) cache = (await r.json()).map((m) => ({ code: m.country_code, name: m.country_name, person: m.person_name, img: '/api/photo?id=' + m.id, id: m.id, at: m.at }));
+    if (r.ok) cache = (await r.json()).map((m) => ({ code: m.country_code, name: m.country_name, person: m.person_name, id: m.id, img: '/api/photo?id=' + m.id, at: m.at }));
   } catch (e) {}
   return cache;
 };
@@ -250,6 +262,22 @@ async function refresh() {
   refresh();
 })();
 
+let adminKey = '';
+try { adminKey = sessionStorage.getItem('wfAdmin') || ''; } catch (e) {}
+function adminUI() { $('adminBtn').textContent = adminKey ? 'Lock admin' : 'Admin'; if (adminKey) $('adminBox').classList.add('hidden'); }
+$('adminBtn').onclick = () => {
+  if (adminKey) { adminKey = ''; try { sessionStorage.removeItem('wfAdmin'); } catch (e) {} adminUI(); $('adminMsg').textContent = ''; if (cur) gallery(cur.code); }
+  else $('adminBox').classList.toggle('hidden');
+};
+$('adminGo').onclick = async () => {
+  const key = $('adminKey').value.trim(); if (!key) return;
+  $('adminMsg').textContent = 'Checking…';
+  const resp = await fetch('/api/memories?id=0', { method: 'DELETE', headers: { 'x-admin-key': key } });
+  if (!resp.ok) { $('adminMsg').textContent = resp.status === 403 ? 'Deleting isn’t enabled on the server yet.' : 'Wrong admin key.'; return; }
+  adminKey = key; try { sessionStorage.setItem('wfAdmin', key); } catch (e) {}
+  $('adminKey').value = ''; $('adminMsg').textContent = 'Unlocked. Tap ✕ on a photo to delete it.'; adminUI(); if (cur) gallery(cur.code);
+};
+adminUI();
 async function gallery(code) {
   const rows = (await all()).filter((r) => r.code === code).reverse();
   $('pCount').textContent = rows.length ? `${rows.length} photo${rows.length > 1 ? 's' : ''}` : 'No photos yet. Be the first.';
@@ -258,6 +286,18 @@ async function gallery(code) {
     const f = document.createElement('figure'), i = document.createElement('img'), c = document.createElement('figcaption');
     i.src = r.img; i.alt = 'Photo from ' + r.name; c.textContent = r.person || 'Unnamed friend';
     if (n === 0) f.className = 'first';
+    if (adminKey) {
+      const d = document.createElement('button');
+      d.className = 'del'; d.textContent = '✕'; d.title = 'Delete this photo'; d.setAttribute('aria-label', 'Delete this photo');
+      d.onclick = async () => {
+        if (!confirm('Delete this photo for good?')) return;
+        const resp = await fetch('/api/memories?id=' + r.id, { method: 'DELETE', headers: { 'x-admin-key': adminKey } });
+        if (!resp.ok) { $('adminMsg').textContent = resp.status === 401 ? 'Wrong admin key. Lock and unlock again.' : 'Couldn’t delete the photo.'; return; }
+        $('adminMsg').textContent = 'Photo deleted.';
+        await Promise.all([gallery(code), refresh()]);
+      };
+      f.append(d);
+    }
     i.onclick = () => { $('lbImg').src = r.img; $('lb').classList.remove('hidden'); };
     f.append(i, c);
     if (adminPass && r.id) {
