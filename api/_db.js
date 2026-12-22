@@ -15,6 +15,10 @@ export function init() {
         created_at timestamptz not null default now()
       )`;
     await sql`alter table memories add column if not exists thumb bytea`;
+    await sql`alter table memories add column if not exists caption text`;
+    await sql`alter table memories add column if not exists taken_on date`;
+    await sql`alter table memories add column if not exists place text`;
+    await sql`alter table memories add column if not exists cover boolean not null default false`;
   })();
   return ready;
 }
