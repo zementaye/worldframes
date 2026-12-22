@@ -114,6 +114,28 @@ button{touch-action:manipulation}
 .pop div{font:700 24px Georgia,serif;color:#fff;text-shadow:0 2px 12px #000;animation:pop 1.6s ease both}
 @keyframes pop{0%{transform:scale(.3);opacity:0}20%{transform:scale(1.15);opacity:1}35%{transform:scale(.95)}50%{transform:scale(1.03)}65%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
 @media (prefers-reduced-motion:reduce){.pop img,.pop div{animation:none}}
+.bar{display:none}
+.camBox label.chk{display:flex;align-items:center;margin-top:10px;font-size:14px;color:var(--ink)}
+.camBox label.chk input{width:auto;margin:0 10px 0 0;padding:0}
+.res2{list-style:none;margin:6px 0 0;padding:0;max-height:34vh;overflow:auto}
+.res2 li{display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;cursor:pointer}
+.res2 li img{width:26px;height:18px;object-fit:cover;border-radius:2px}
+.res2 li:hover{background:var(--btn);color:var(--btnink)}
+.grab{display:none}
+.tools button[aria-pressed=true]#evBtn{background:var(--gold);color:#1a1304;border-color:var(--gold)}
+@media (max-width:700px){
+  .bar{display:flex;position:fixed;left:0;right:0;bottom:0;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--card);backdrop-filter:blur(10px);border-top:1px solid var(--line);z-index:4}
+  .bar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;font-size:12px;min-height:52px;border-radius:12px}
+  .bar .ic{font-size:20px;line-height:1}
+  .tools #rndBtn,.tools #wishListBtn{display:none}
+  .panel{top:auto;bottom:calc(68px + env(safe-area-inset-bottom,0px));height:min(60vh,540px);width:100%;border-left:none;border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:14px 18px 18px;animation:slideUp .25s ease}
+  .grab{display:block;height:24px;margin:0 0 4px;touch-action:none}
+  .grab::after{content:"";display:block;width:44px;height:5px;border-radius:3px;background:var(--line);margin:9px auto}
+  .close{top:8px;right:10px}
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+}
+@keyframes slideUp{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.panel{animation:none}}
 .sheetBox{width:min(920px,100%);max-height:88vh;overflow:auto}
 .sheetBox h2{margin:0 0 12px;font-family:Georgia,serif}
 .crow{margin:12px 0}.crow b{display:flex;justify-content:space-between;font-weight:400;margin-bottom:4px}
@@ -148,6 +170,7 @@ button{touch-action:manipulation}
   <button id="progBtn">Progress</button>
   <button id="wallBtn">Photo wall</button>
   <button id="wishListBtn">Wishlist</button>
+  <button id="evBtn">📌 Event</button>
   <button id="bkBtn">Backup</button>
   <button id="installBtn" class="hidden">Install app</button>
 </div>
@@ -178,6 +201,17 @@ button{touch-action:manipulation}
   </div>
 </div>
 
+<div id="share" class="cam hidden" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+  <div class="camBox">
+    <h2 id="shareTitle" style="margin:0 0 8px;font-family:Georgia,serif">Add shared photo</h2>
+    <img id="shImg" alt="Shared photo preview" />
+    <p id="shMsg" class="muted"></p>
+    <label>Which country? <input id="shQ" type="search" autocomplete="off" placeholder="Search a country…" /></label>
+    <ul id="shRes" class="res2"></ul>
+    <div class="row"><button id="shCancel">Cancel</button></div>
+  </div>
+</div>
+
 <div id="edit" class="cam hidden" role="dialog" aria-modal="true" aria-labelledby="editTitle">
   <div class="camBox">
     <h2 id="editTitle" style="margin:0 0 4px;font-family:Georgia,serif">Photo details</h2>
@@ -198,8 +232,16 @@ button{touch-action:manipulation}
   </div>
 </div>
 
+<nav id="bar" class="bar" aria-label="Quick actions">
+  <button id="bSearch"><span class="ic">🔍</span>Search</button>
+  <button id="bAdd" class="primary"><span class="ic">📷</span>Add photo</button>
+  <button id="bRand"><span class="ic">🎲</span>Random</button>
+  <button id="bWish"><span class="ic">☆</span>Wishlist</button>
+</nav>
+
 <aside id="panel" class="panel hidden">
   <button class="close" id="closePanel" aria-label="Close panel">✕</button>
+  <div class="grab" id="grab" aria-hidden="true"></div>
   <div class="who"><img id="pFlag" class="big" alt="" /><h2 id="pName"></h2></div>
   <p id="pCount" class="muted"></p>
   <button id="takeBtn" class="primary">Take a photo here</button>
@@ -236,6 +278,7 @@ button{touch-action:manipulation}
       <label>Date <input id="cDate" type="date" /></label>
       <label>Place or event <input id="cPlace" type="text" maxlength="80" /></label>
     </details>
+    <label class="chk"><input type="checkbox" id="keepOpen" /> Stay in the camera for another photo after saving</label>
     <p id="camMsg" class="muted"></p>
     <div class="row">
       <button id="flip">Flip camera</button>
@@ -443,7 +486,7 @@ async function refresh() {
   await waitUnlock();
   await ensureSession();
   texReady = true; texKey = null;
-  await refresh(); flushQueue();
+  await refresh(); flushQueue(); handleShared();
 })();
 
 function needKey() { $('adminBox').classList.remove('hidden'); $('adminMsg').textContent = 'Log in with your owner key to add photos.'; $('adminKey').focus(); }
@@ -504,7 +547,7 @@ function openCountry(d) {
   const c = centre(d.geometry);
   ctl.autoRotate = false;
   world.ringsData([{ lat: c.lat, lng: c.lng }]);
-  world.pointOfView({ lat: c.lat, lng: c.lng + (innerWidth > 700 ? 14 : 0), altitude: 1.6 }, 900);
+  world.pointOfView({ lat: c.lat - (innerWidth > 700 ? 0 : 14), lng: c.lng + (innerWidth > 700 ? 14 : 0), altitude: 1.6 }, 900);
 }
 // ---- country search ----
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -712,7 +755,7 @@ $('loginGo').onclick = async () => {
   const key = $('loginKey').value.trim(); if (!key) return;
   $('loginMsg').textContent = 'Checking…';
   let s; try { s = await doLogin(key); } catch (e) { s = 0; }
-  if (s === 200) { $('login').classList.add('hidden'); $('loginKey').value = ''; $('loginMsg').textContent = ''; setTimeout(offerBio, 800); await refresh(); flushQueue(); if (cur) gallery(cur.code); }
+  if (s === 200) { $('login').classList.add('hidden'); $('loginKey').value = ''; $('loginMsg').textContent = ''; setTimeout(offerBio, 800); await refresh(); flushQueue(); handleShared(); if (cur) gallery(cur.code); }
   else $('loginMsg').textContent = s === 403 ? 'The owner key isn’t set on the server yet.' : s === 401 ? 'Wrong owner key.' : 'Couldn’t reach the server. Check your connection.';
 };
 $('loginKey').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loginGo').click(); });
@@ -809,6 +852,77 @@ function celebrate(code, name) {
   clearTimeout(popT); popT = setTimeout(() => $('pop').classList.add('hidden'), 1700);
 }
 
+// ---- phone bar, event mode, share target ----
+const getEv = () => { try { return JSON.parse(ls.get('wfEvent') || '{}'); } catch (e) { return {}; } };
+const today = () => new Date().toLocaleDateString('en-CA');
+function evFields(fallbackDate) { const ev = getEv(); return { taken_on: ev.on && ev.date ? ev.date : fallbackDate, place: ev.on ? ev.name : null }; }
+function prefillCam() { const ev = getEv(); $('cDate').value = ev.on && ev.date ? ev.date : today(); $('cPlace').value = ev.on ? ev.name : ''; }
+function updateEvBtn() { const ev = getEv(), b = $('evBtn'); b.textContent = ev.on ? '📌 ' + (ev.name.length > 16 ? ev.name.slice(0, 15) + '…' : ev.name) : '📌 Event'; b.setAttribute('aria-pressed', String(!!ev.on)); }
+updateEvBtn();
+$('keepOpen').onchange = () => ls.set('wfKeep', $('keepOpen').checked ? '1' : '0');
+$('evBtn').onclick = () => {
+  sheetEl('Event mode');
+  const ev = getEv(), body = $('sheetBody');
+  body.innerHTML = '<p class="muted">While event mode is on, every photo you add gets this event name and date automatically, and the camera stays open for the next photo.</p><label>Event or place <input id="evName" type="text" maxlength="80" placeholder="e.g. AU Summit" /></label><label>Date <input id="evDate" type="date" /></label><div class="row"><button id="evOn" class="primary">Start event mode</button><button id="evOff" class="hidden">Stop event mode</button></div>';
+  $('evName').value = ev.name || ''; $('evDate').value = ev.date || today();
+  $('evOff').classList.toggle('hidden', !ev.on);
+  $('evOn').textContent = ev.on ? 'Save changes' : 'Start event mode';
+  $('evOn').onclick = () => {
+    const name = $('evName').value.trim(); if (!name) { $('evName').focus(); return; }
+    ls.set('wfEvent', JSON.stringify({ name, date: $('evDate').value || today(), on: true })); updateEvBtn(); $('sheet').classList.add('hidden'); toast('Event mode on: ' + name);
+  };
+  $('evOff').onclick = () => { ls.set('wfEvent', JSON.stringify({ ...ev, on: false })); updateEvBtn(); $('sheet').classList.add('hidden'); toast('Event mode off.'); };
+};
+
+$('bSearch').onclick = () => { $('q').focus(); scrollTo(0, 0); };
+$('bAdd').onclick = () => { if (!cur || $('panel').classList.contains('hidden')) { toast('Tap a country on the globe first.'); return; } $('takeBtn').click(); };
+$('bRand').onclick = () => $('rndBtn').click();
+$('bWish').onclick = () => $('wishListBtn').click();
+let gy = null;
+$('grab').addEventListener('pointerdown', (e) => { gy = e.clientY; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {} });
+$('grab').addEventListener('pointerup', (e) => { if (gy !== null && (e.clientY - gy > 40 || Math.abs(e.clientY - gy) < 6)) $('closePanel').click(); gy = null; });
+
+let sharedFiles = [];
+async function loadShared() {
+  if (!window.caches) return [];
+  const c = await caches.open('wf-share'), files = [];
+  for (let i = 0; i < 20; i++) { const r = await c.match('/shared/' + i); if (!r) break; files.push(await r.blob()); }
+  return files;
+}
+async function handleShared() {
+  if (location.search.includes('shared=')) history.replaceState(null, '', '/');
+  const files = await loadShared();
+  if (!files.length) return;
+  if (!adminKey) { showLogin(); return; }
+  sharedFiles = files;
+  $('shImg').src = URL.createObjectURL(files[0]);
+  $('shMsg').textContent = files.length > 1 ? `${files.length} photos shared. Choose the country they belong to.` : 'Choose the country this photo belongs to.';
+  $('shQ').value = ''; renderShare(); $('share').classList.remove('hidden');
+}
+function renderShare() {
+  const ul = $('shRes'); ul.textContent = '';
+  const v = $('shQ').value; if (!v.trim()) return;
+  search(v).forEach((c) => {
+    const li = document.createElement('li'), im = document.createElement('img');
+    im.src = flagSrc(c.code); im.alt = ''; li.append(im, c.f.properties.name); li.onclick = () => saveShared(c); ul.append(li);
+  });
+}
+$('shQ').addEventListener('input', renderShare);
+$('shCancel').onclick = async () => { sharedFiles = []; if (window.caches) await caches.delete('wf-share'); $('share').classList.add('hidden'); };
+async function saveShared(c) {
+  $('share').classList.add('hidden'); toast('Saving…');
+  cur = { code: c.code, name: c.f.properties.name };
+  let n = 0;
+  for (const f of sharedFiles) {
+    const url = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => r(null); fr.readAsDataURL(f); });
+    const small = url && (await shrink(url)); if (!small) continue;
+    try { await savePhoto(small, '', evFields(today())); n++; } catch (e) { if (e.message === 'key') { showLogin(); break; } }
+  }
+  sharedFiles = [];
+  if (n) { if (window.caches) await caches.delete('wf-share'); toast(`${n} photo${n > 1 ? 's' : ''} added to ${c.f.properties.name}.`); openCountry(c.f); }
+  else toast('Couldn’t save the shared photo. Try again.');
+}
+
 $('lb').onclick = () => $('lb').classList.add('hidden');
 addEventListener('keydown', (e) => { if (e.key === 'Escape') $('lb').classList.add('hidden'); });
 $('closePanel').onclick = () => { $('panel').classList.add('hidden'); selected = null; world.ringsData([]); };
@@ -840,7 +954,7 @@ async function openStream() {
   try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: false }); $('video').srcObject = stream; $('camMsg').textContent = ''; }
   catch { $('camMsg').textContent = 'Camera is blocked or unavailable. Allow camera access in your browser settings, or cancel and use “Add a photo from your device”.'; }
 }
-$('takeBtn').onclick = () => { if (!adminKey) return needKey(); $('saveName').textContent = cur.name; $('cDate').value = new Date().toLocaleDateString('en-CA'); shot = null; ui(false); $('cam').classList.remove('hidden'); openStream(); };
+$('takeBtn').onclick = () => { if (!adminKey) return needKey(); $('saveName').textContent = cur.name; prefillCam(); $('keepOpen').checked = ls.get('wfKeep') === '1' || !!getEv().on; document.querySelector('.more').open = !!getEv().on; shot = null; ui(false); $('cam').classList.remove('hidden'); openStream(); };
 $('flip').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; openStream(); };
 $('camClose').onclick = () => { stop(); $('cam').classList.add('hidden'); };
 $('snap').onclick = async () => {
@@ -852,7 +966,7 @@ $('retake').onclick = () => { shot = null; ui(false); };
 $('save').onclick = async () => {
   if (!shot) return;
   $('save').disabled = true; $('camMsg').textContent = 'Saving…';
-  try { await savePhoto(shot, $('person').value.trim(), { caption: $('cCap').value.trim() || null, taken_on: $('cDate').value || null, place: $('cPlace').value.trim() || null }); $('person').value = ''; $('cCap').value = ''; $('cPlace').value = ''; stop(); $('cam').classList.add('hidden'); }
+  try { await savePhoto(shot, $('person').value.trim(), { caption: $('cCap').value.trim() || null, taken_on: $('cDate').value || null, place: $('cPlace').value.trim() || null }); $('person').value = ''; $('cCap').value = ''; $('camMsg').textContent = ''; if ($('keepOpen').checked) { shot = null; ui(false); prefillCam(); toast('Saved. Ready for the next photo.'); if (!stream) openStream(); } else { $('cPlace').value = ''; stop(); $('cam').classList.add('hidden'); } }
   catch (e) { $('camMsg').textContent = e.message === 'key' ? 'Owner key rejected. Cancel, log in again and retry.' : 'Couldn’t save the photo. Check your connection and try again.'; }
   $('save').disabled = false;
 };
@@ -862,7 +976,7 @@ $('file').onchange = async (e) => {
   const url = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
   const small = await shrink(url); e.target.value = '';
   if (!small) { $('pCount').textContent = 'That file couldn’t be read as a photo. Try a JPG or PNG.'; return; }
-  try { await savePhoto(small, '', { taken_on: new Date(f.lastModified).toLocaleDateString('en-CA') }); const mine = (await all()).filter((x) => x.code === cur.code); if (mine.length) openEdit(mine[mine.length - 1]); } catch (err) { $('pCount').textContent = 'Couldn’t save the photo. Try again.'; }
+  try { await savePhoto(small, '', evFields(new Date(f.lastModified).toLocaleDateString('en-CA'))); const mine = (await all()).filter((x) => x.code === cur.code); if (mine.length && !getEv().on) openEdit(mine[mine.length - 1]); } catch (err) { $('pCount').textContent = 'Couldn’t save the photo. Try again.'; }
 };
 $('nativeCam').onchange = $('file').onchange;
 $('nativeBtn').onclick = () => (adminKey ? $('nativeCam').click() : needKey());
