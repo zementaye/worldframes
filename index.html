@@ -105,6 +105,15 @@ button{touch-action:manipulation}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--btn);color:var(--btnink);padding:10px 16px;border-radius:12px;font-weight:600;z-index:9;max-width:calc(100% - 32px);text-align:center;box-shadow:0 6px 20px #0006}
 .wrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin-bottom:6px}
 .wrow img{width:28px;height:19px;object-fit:cover;border-radius:2px}
+.lock{position:fixed;inset:0;background:var(--bg);display:grid;place-items:center;padding:16px;z-index:12}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chips:empty{display:none}
+.chips button{min-height:34px;padding:4px 12px;font-size:13px;border-radius:999px}
+.admin .linkbtn{display:block}
+.pop{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;pointer-events:none;z-index:11}
+.pop img{width:min(46vw,220px);border-radius:10px;box-shadow:0 10px 40px #000a;animation:pop 1.6s ease both}
+.pop div{font:700 24px Georgia,serif;color:#fff;text-shadow:0 2px 12px #000;animation:pop 1.6s ease both}
+@keyframes pop{0%{transform:scale(.3);opacity:0}20%{transform:scale(1.15);opacity:1}35%{transform:scale(.95)}50%{transform:scale(1.03)}65%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){.pop img,.pop div{animation:none}}
 .sheetBox{width:min(920px,100%);max-height:88vh;overflow:auto}
 .sheetBox h2{margin:0 0 12px;font-family:Georgia,serif}
 .crow{margin:12px 0}.crow b{display:flex;justify-content:space-between;font-weight:400;margin-bottom:4px}
@@ -155,10 +164,24 @@ button{touch-action:manipulation}
 
 <div id="toast" class="toast hidden" role="status"></div>
 
+<div id="pop" class="pop hidden" aria-hidden="true"><img id="popImg" alt="" /><div id="popTxt"></div></div>
+
+<div id="lock" class="lock hidden" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+  <div class="camBox">
+    <h2 id="lockTitle" style="margin:0 0 6px;font-family:Georgia,serif">WorldFrames is locked</h2>
+    <p id="lockMsg" class="muted">Use your fingerprint or Face ID to open it.</p>
+    <div class="row"><button id="lockGo" class="primary">Unlock</button></div>
+    <details class="more"><summary>Use my owner key instead</summary>
+      <label>Owner key <input id="lockKey" type="password" autocomplete="current-password" /></label>
+      <div class="row"><button id="lockKeyGo">Open with key</button></div>
+    </details>
+  </div>
+</div>
+
 <div id="edit" class="cam hidden" role="dialog" aria-modal="true" aria-labelledby="editTitle">
   <div class="camBox">
     <h2 id="editTitle" style="margin:0 0 4px;font-family:Georgia,serif">Photo details</h2>
-    <label>Who’s in the photo <input id="eWho" type="text" maxlength="60" /></label>
+    <label>Who’s in the photo <input id="eWho" type="text" list="people" maxlength="60" /></label>
     <label>Caption <input id="eCap" type="text" maxlength="140" /></label>
     <label>Date <input id="eDate" type="date" /></label>
     <label>Place or event <input id="ePlace" type="text" maxlength="80" /></label>
@@ -188,6 +211,7 @@ button{touch-action:manipulation}
   <div id="gallery" class="gallery"></div>
   <div class="admin">
     <button id="adminBtn" class="linkbtn">Owner login</button>
+    <button id="bioBtn" class="linkbtn hidden">Use fingerprint / Face ID</button>
     <div id="adminBox" class="hidden">
       <input id="adminKey" type="password" placeholder="Owner key" autocomplete="off" aria-label="Owner key" />
       <button id="adminGo" class="primary">Log in</button>
@@ -204,7 +228,9 @@ button{touch-action:manipulation}
   <div class="camBox">
     <video id="video" autoplay playsinline muted></video>
     <img id="still" class="hidden" alt="Captured photo" />
-    <input id="person" type="text" placeholder="Who’s in the photo with you? (optional)" maxlength="60" />
+    <input id="person" type="text" list="people" placeholder="Who’s in the photo with you? (optional)" maxlength="60" />
+    <div id="chips" class="chips"></div>
+    <datalist id="people"></datalist>
     <details class="more"><summary>More details</summary>
       <label>Caption <input id="cCap" type="text" maxlength="140" /></label>
       <label>Date <input id="cDate" type="date" /></label>
@@ -234,6 +260,8 @@ const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v
 
 // ---- photo storage: Neon Postgres through /api, plus an offline upload queue ----
 const mapRow = (m) => ({ code: m.country_code, name: m.country_name, person: m.person_name, caption: m.caption, date: m.taken_on, place: m.place, cover: m.cover, id: m.id, img: '/api/photo?id=' + m.id, thumb: '/api/photo?id=' + m.id + '&t=1', at: m.at });
+const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: (k) => { try { localStorage.removeItem(k); } catch (e) {} } };
+let locked = !!ls.get('wfBio'), bioAvail = false, lockResolve = null, popT = null, prefetching = false, openedAt = 0;
 let cache = [], wish = new Set();
 try { cache = JSON.parse(localStorage.getItem('wfRows') || '[]').map(mapRow); } catch (e) {}
 const qdb = new Promise((res) => {
@@ -399,6 +427,7 @@ async function refresh() {
   const rows = await all();
   visited = new Set(rows.map((r) => r.code));
   try { const w = await fetch('/api/wishlist'); if (w.ok) wish = new Set(await w.json()); } catch (e) {}
+  renderPeople(rows); prefetchThumbs(rows);
   const pending = rows.filter((r) => r.queued).length;
   $('progress').textContent = `${visited.size} of ${allF.filter(codeOf).length} countries collected` + (pending ? ` · ⏳ ${pending} waiting to upload` : '');
   const key = [...visited].sort().join() + '|' + [...wish].sort().join();
@@ -411,6 +440,7 @@ async function refresh() {
     const c = codeOf(f); if (!c || !FLAGS[c]) return res();
     const i = new Image(); i.onload = () => { flagImgs[c] = i; res(); }; i.onerror = () => res(); i.src = flagSrc(c);
   })));
+  await waitUnlock();
   await ensureSession();
   texReady = true; texKey = null;
   await refresh(); flushQueue();
@@ -419,9 +449,9 @@ async function refresh() {
 function needKey() { $('adminBox').classList.remove('hidden'); $('adminMsg').textContent = 'Log in with your owner key to add photos.'; $('adminKey').focus(); }
 let adminKey = '';
 try { adminKey = localStorage.getItem('wfAdmin') || ''; } catch (e) {}
-function adminUI() { $('adminBtn').textContent = adminKey ? 'Log out' : 'Owner login'; if (adminKey) $('adminBox').classList.add('hidden'); }
+function adminUI() { $('adminBtn').textContent = adminKey ? 'Log out' : 'Owner login'; if (adminKey) $('adminBox').classList.add('hidden'); updateBioBtn(); }
 $('adminBtn').onclick = () => {
-  if (adminKey) { adminKey = ''; try { localStorage.removeItem('wfAdmin'); } catch (e) {} adminUI(); $('adminMsg').textContent = ''; fetch('/api/login', { method: 'DELETE' }).catch(() => {}); cache = []; try { localStorage.removeItem('wfRows'); } catch (e) {} refresh(); if (cur) gallery(cur.code); }
+  if (adminKey) { adminKey = ''; try { localStorage.removeItem('wfAdmin'); } catch (e) {} adminUI(); $('adminMsg').textContent = ''; fetch('/api/login', { method: 'DELETE' }).catch(() => {}); if (window.caches) caches.delete('wf-photos-v1'); ls.del('wfBio'); cache = []; try { localStorage.removeItem('wfRows'); } catch (e) {} refresh(); if (cur) gallery(cur.code); }
   else $('adminBox').classList.toggle('hidden');
 };
 $('adminGo').onclick = async () => {
@@ -454,6 +484,7 @@ async function gallery(code) {
         const resp = await fetch('/api/memories?id=' + r.id, { method: 'DELETE', headers: { 'x-admin-key': adminKey } });
         if (!resp.ok) { $('adminMsg').textContent = resp.status === 401 ? 'Owner key rejected. Log out and log in again.' : 'Couldn’t delete the photo.'; return; }
         $('adminMsg').textContent = 'Photo deleted.';
+        if (window.caches) caches.open('wf-photos-v1').then((c) => { c.delete(r.img); c.delete(r.thumb); });
         await Promise.all([gallery(code), refresh()]);
       };
       f.append(d);
@@ -466,7 +497,7 @@ async function gallery(code) {
 let cur = null;
 function openCountry(d) {
   const code = codeOf(d); if (!code) return;
-  selected = d; cur = { code, name: d.properties.name };
+  selected = d; cur = { code, name: d.properties.name }; openedAt = performance.now();
   $('pFlag').src = flagSrc(code); $('pName').textContent = cur.name;
   $('panel').classList.remove('hidden');
   gallery(code); updateWishBtn();
@@ -681,13 +712,102 @@ $('loginGo').onclick = async () => {
   const key = $('loginKey').value.trim(); if (!key) return;
   $('loginMsg').textContent = 'Checking…';
   let s; try { s = await doLogin(key); } catch (e) { s = 0; }
-  if (s === 200) { $('login').classList.add('hidden'); $('loginKey').value = ''; $('loginMsg').textContent = ''; await refresh(); flushQueue(); if (cur) gallery(cur.code); }
+  if (s === 200) { $('login').classList.add('hidden'); $('loginKey').value = ''; $('loginMsg').textContent = ''; setTimeout(offerBio, 800); await refresh(); flushQueue(); if (cur) gallery(cur.code); }
   else $('loginMsg').textContent = s === 403 ? 'The owner key isn’t set on the server yet.' : s === 401 ? 'Wrong owner key.' : 'Couldn’t reach the server. Check your connection.';
 };
 $('loginKey').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loginGo').click(); });
 $('loginSkip').onclick = () => $('login').classList.add('hidden');
 addEventListener('online', flushQueue);
 setInterval(flushQueue, 30000);
+
+// ---- fingerprint / Face ID lock, people, double-tap zoom, celebration, thumbnail cache ----
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+(async () => { try { bioAvail = !!(window.PublicKeyCredential && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())); } catch (e) {} updateBioBtn(); })();
+function updateBioBtn() {
+  const b = $('bioBtn'); if (!b) return;
+  b.classList.toggle('hidden', !(adminKey && bioAvail));
+  b.textContent = ls.get('wfBio') ? 'Turn off fingerprint / Face ID lock' : 'Use fingerprint / Face ID';
+}
+async function enableBio() {
+  try {
+    const cred = await navigator.credentials.create({ publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: 'WorldFrames', id: location.hostname },
+      user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'owner', displayName: 'Owner' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
+      timeout: 60000, attestation: 'none' } });
+    ls.set('wfBio', b64u(cred.rawId)); toast('Fingerprint / Face ID lock is on.');
+  } catch (e) { toast('Couldn’t turn on the lock. Try again.'); }
+  updateBioBtn();
+}
+function offerBio() { if (bioAvail && !ls.get('wfBio') && confirm('Use your fingerprint or Face ID to open WorldFrames next time?')) enableBio(); }
+$('bioBtn').onclick = () => { if (ls.get('wfBio')) { ls.del('wfBio'); toast('Fingerprint / Face ID lock turned off.'); updateBioBtn(); } else enableBio(); };
+function showLock() { $('lock').classList.remove('hidden'); }
+function hideLock() { $('lock').classList.add('hidden'); locked = false; if (lockResolve) { lockResolve(); lockResolve = null; } }
+async function tryBio(auto) {
+  const id = ls.get('wfBio'); if (!id) return hideLock();
+  $('lockMsg').textContent = 'Waiting for your fingerprint or Face ID…';
+  try {
+    await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: unb64u(id) }], userVerification: 'required', timeout: 60000 } });
+    hideLock();
+  } catch (e) { $('lockMsg').textContent = auto ? 'Tap Unlock to open with your fingerprint or Face ID.' : 'Couldn’t verify. Tap Unlock to try again.'; }
+}
+$('lockGo').onclick = () => tryBio(false);
+$('lockKeyGo').onclick = async () => {
+  const key = $('lockKey').value.trim(); if (!key) return;
+  $('lockMsg').textContent = 'Checking…';
+  let s; try { s = await doLogin(key); } catch (e) { s = 0; }
+  if (s === 200) { $('lockKey').value = ''; hideLock(); } else $('lockMsg').textContent = s === 401 ? 'Wrong owner key.' : 'Couldn’t reach the server.';
+};
+const waitUnlock = () => (locked ? new Promise((res) => { lockResolve = res; }) : Promise.resolve());
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (ls.get('wfBio') && hiddenAt && Date.now() - hiddenAt > 120000) { locked = true; showLock(); tryBio(true); }
+});
+
+function renderPeople(rows) {
+  const n = {}; rows.forEach((r) => { if (r.person) n[r.person] = (n[r.person] || 0) + 1; });
+  const list = Object.keys(n).sort((a, b) => n[b] - n[a]).slice(0, 100);
+  const dl = $('people'); dl.textContent = '';
+  list.forEach((p) => { const o = document.createElement('option'); o.value = p; dl.append(o); });
+  const ch = $('chips'); ch.textContent = '';
+  list.slice(0, 6).forEach((p) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = p; b.onclick = () => { $('person').value = p; }; ch.append(b); });
+}
+async function prefetchThumbs(rows) {
+  if (prefetching || (navigator.connection && navigator.connection.saveData)) return;
+  prefetching = true;
+  for (const r of rows.filter((x) => !x.queued).slice(-150)) {
+    try { await fetch(r.thumb); } catch (e) { break; }
+    await new Promise((res) => setTimeout(res, 60));
+  }
+  prefetching = false;
+}
+
+let lastTap = { t: 0, x: 0, y: 0 };
+function zoomAt(x, y) {
+  if (!$('panel').classList.contains('hidden') && performance.now() - openedAt < 700) $('closePanel').click();
+  const c = screenToGeo(x, y), pov = world.pointOfView();
+  const next = pov.altitude <= 0.45 ? 2.0 : Math.max(0.35, pov.altitude * 0.5);
+  ctl.autoRotate = false;
+  world.pointOfView({ lat: c ? c.lat : pov.lat, lng: c ? c.lng : pov.lng, altitude: next }, 500);
+}
+$('globe').addEventListener('dblclick', (e) => zoomAt(e.clientX, e.clientY));
+$('globe').addEventListener('pointerup', (e) => {
+  if (e.pointerType !== 'touch') return;
+  const n = performance.now();
+  if (n - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { zoomAt(e.clientX, e.clientY); lastTap.t = 0; }
+  else lastTap = { t: n, x: e.clientX, y: e.clientY };
+});
+
+function celebrate(code, name) {
+  try { navigator.vibrate && navigator.vibrate([30, 60, 30]); } catch (e) {}
+  $('popImg').src = flagSrc(code); $('popTxt').textContent = `New country: ${name}!`;
+  $('pop').classList.remove('hidden');
+  [$('popImg'), $('popTxt')].forEach((el) => { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; });
+  clearTimeout(popT); popT = setTimeout(() => $('pop').classList.add('hidden'), 1700);
+}
 
 $('lb').onclick = () => $('lb').classList.add('hidden');
 addEventListener('keydown', (e) => { if (e.key === 'Escape') $('lb').classList.add('hidden'); });
@@ -702,9 +822,11 @@ const shrink = (src, max = 720) => new Promise((res) => {
 });
 async function savePhoto(dataUrl, person, extra = {}) {
   const thumb = await shrink(dataUrl, 320);
+  const c0 = cur, wasNew = !visited.has(c0.code);
   const out = await add({ code: cur.code, name: cur.name, person: person || null, ...extra, img: dataUrl, thumb, at: Date.now() });
   await Promise.all([gallery(cur.code), refresh()]);
-  if (out === 'queued') toast('No signal. Saved on this device and will upload automatically.'); else flushQueue();
+  if (wasNew) celebrate(c0.code, c0.name);
+  if (out === 'queued') toast('No signal. Saved on this device and will upload automatically.'); else { navigator.vibrate && navigator.vibrate(20); flushQueue(); }
 }
 let stream = null, facing = 'user', shot = null;
 const stop = () => { stream && stream.getTracks().forEach((t) => t.stop()); stream = null; };
@@ -751,7 +873,7 @@ if (matchMedia('(pointer:coarse)').matches) $('nativeBtn').classList.remove('hid
   el.addEventListener('pointerdown', (e) => { down = e.target === el; });
   el.addEventListener('click', (e) => { if (down && e.target === el) close(); down = false; });
 });
-refresh();
+if (locked) { showLock(); tryBio(true); } else refresh();
 </script>
 </body>
 </html>
