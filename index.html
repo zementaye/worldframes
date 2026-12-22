@@ -643,6 +643,12 @@ $('file').onchange = async (e) => {
 $('nativeCam').onchange = $('file').onchange;
 $('nativeBtn').onclick = () => (adminKey ? $('nativeCam').click() : needKey());
 if (matchMedia('(pointer:coarse)').matches) $('nativeBtn').classList.remove('hidden');
+// click outside a pop-up to close it (a drag that starts inside doesn't count)
+[['sheet', () => $('sheet').classList.add('hidden')], ['edit', () => $('edit').classList.add('hidden')], ['cam', () => { if (!shot) $('camClose').click(); }]].forEach(([id, close]) => {
+  const el = $(id); let down = false;
+  el.addEventListener('pointerdown', (e) => { down = e.target === el; });
+  el.addEventListener('click', (e) => { if (down && e.target === el) close(); down = false; });
+});
 refresh();
 </script>
 </body>
