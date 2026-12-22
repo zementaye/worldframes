@@ -1,7 +1,9 @@
 import { sql, init } from './_db.js';
+import { guard } from './_auth.js';
 
 export default async function handler(req, res) {
   try {
+    if (!guard(req, res)) return;
     await init();
     const id = Number(req.query.id);
     if (!Number.isInteger(id)) return res.status(400).send('Bad id');

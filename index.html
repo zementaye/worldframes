@@ -102,6 +102,9 @@ button{touch-action:manipulation}
 :root{--track:rgba(16,34,47,.1);--soft:rgba(16,34,47,.04);--edge:rgba(16,34,47,.14)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--track:rgba(255,255,255,.08);--soft:rgba(255,255,255,.04);--edge:rgba(255,255,255,.1)}}
 :root[data-theme="dark"]{--track:rgba(255,255,255,.08);--soft:rgba(255,255,255,.04);--edge:rgba(255,255,255,.1)}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--btn);color:var(--btnink);padding:10px 16px;border-radius:12px;font-weight:600;z-index:9;max-width:calc(100% - 32px);text-align:center;box-shadow:0 6px 20px #0006}
+.wrow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin-bottom:6px}
+.wrow img{width:28px;height:19px;object-fit:cover;border-radius:2px}
 .sheetBox{width:min(920px,100%);max-height:88vh;overflow:auto}
 .sheetBox h2{margin:0 0 12px;font-family:Georgia,serif}
 .crow{margin:12px 0}.crow b{display:flex;justify-content:space-between;font-weight:400;margin-bottom:4px}
@@ -135,9 +138,22 @@ button{touch-action:manipulation}
   <button id="onlyBtn" aria-pressed="false">Collected only</button>
   <button id="progBtn">Progress</button>
   <button id="wallBtn">Photo wall</button>
+  <button id="wishListBtn">Wishlist</button>
   <button id="bkBtn">Backup</button>
   <button id="installBtn" class="hidden">Install app</button>
 </div>
+
+<div id="login" class="cam hidden" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+  <div class="camBox">
+    <h2 id="loginTitle" style="margin:0 0 6px;font-family:Georgia,serif">WorldFrames</h2>
+    <p class="muted">This collection is private. Enter your owner key to open it.</p>
+    <label>Owner key <input id="loginKey" type="password" autocomplete="current-password" /></label>
+    <p id="loginMsg" class="muted"></p>
+    <div class="row"><button id="loginGo" class="primary">Log in</button><button id="loginSkip">Just look at the globe</button></div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status"></div>
 
 <div id="edit" class="cam hidden" role="dialog" aria-modal="true" aria-labelledby="editTitle">
   <div class="camBox">
@@ -167,6 +183,7 @@ button{touch-action:manipulation}
   <button id="nativeBtn" class="ghost hidden">Use phone camera app</button>
   <input id="nativeCam" type="file" accept="image/*" capture="environment" class="hidden" />
   <button id="pickBtn" class="ghost">Add a photo from your device</button>
+  <button id="wishBtn" class="ghost hidden">☆ Add to wishlist</button>
   <input id="file" type="file" accept="image/*" class="hidden" />
   <div id="gallery" class="gallery"></div>
   <div class="admin">
@@ -215,20 +232,63 @@ const flagSrc = (c) => FLAGS[c] ? 'data:image/svg+xml;utf8,' + encodeURIComponen
 addEventListener('error', (e) => { const p = document.getElementById('progress'); if (p) p.textContent = 'Error: ' + e.message; });
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 
-// ---- photo storage: Neon Postgres through /api ----
-let cache = [];
+// ---- photo storage: Neon Postgres through /api, plus an offline upload queue ----
+const mapRow = (m) => ({ code: m.country_code, name: m.country_name, person: m.person_name, caption: m.caption, date: m.taken_on, place: m.place, cover: m.cover, id: m.id, img: '/api/photo?id=' + m.id, thumb: '/api/photo?id=' + m.id + '&t=1', at: m.at });
+let cache = [], wish = new Set();
+try { cache = JSON.parse(localStorage.getItem('wfRows') || '[]').map(mapRow); } catch (e) {}
+const qdb = new Promise((res) => {
+  try { const r = indexedDB.open('wf-queue', 1); r.onupgradeneeded = () => r.result.createObjectStore('q', { autoIncrement: true }); r.onsuccess = () => res(r.result); r.onerror = () => res(null); setTimeout(() => res(null), 2000); } catch (e) { res(null); }
+});
+const qrun = async (mode, fn) => { const db = await qdb; if (!db) return null; return new Promise((res) => { const rq = fn(db.transaction('q', mode).objectStore('q')); rq.onsuccess = () => res(rq.result); rq.onerror = () => res(null); }); };
+const qAdd = (row) => qrun('readwrite', (s) => s.add(row));
+const qDel = (k) => qrun('readwrite', (s) => s.delete(k));
+const qAll = async () => {
+  const db = await qdb; if (!db) return [];
+  return new Promise((res) => { const out = [], rq = db.transaction('q', 'readonly').objectStore('q').openCursor(); rq.onsuccess = () => { const c = rq.result; if (c) { out.push({ k: c.key, row: c.value }); c.continue(); } else res(out); }; rq.onerror = () => res(out); });
+};
 const all = async () => {
   try {
     const r = await fetch('/api/memories');
-    if (r.ok) cache = (await r.json()).map((m) => ({ code: m.country_code, name: m.country_name, person: m.person_name, caption: m.caption, date: m.taken_on, place: m.place, cover: m.cover, id: m.id, img: '/api/photo?id=' + m.id, thumb: '/api/photo?id=' + m.id + '&t=1', at: m.at }));
+    if (r.status === 401) { cache = []; try { localStorage.removeItem('wfRows'); } catch (e) {} showLogin(); }
+    else if (r.ok) { const raw = await r.json(); cache = raw.map(mapRow); try { localStorage.setItem('wfRows', JSON.stringify(raw)); } catch (e) {} }
   } catch (e) {}
-  return cache;
+  const q = await qAll();
+  return cache.concat(q.map(({ k, row }) => ({ code: row.code, name: row.name, person: row.person, caption: row.caption, date: row.taken_on, place: row.place, cover: false, id: 'q' + k, img: row.img, thumb: row.thumb || row.img, at: Date.now(), queued: true })));
 };
+const post = (row) => fetch('/api/memories', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey }, body: JSON.stringify({ code: row.code, name: row.name, person: row.person, image: row.img, thumb: row.thumb, caption: row.caption, taken_on: row.taken_on, place: row.place }) });
 const add = async (row) => {
-  const r = await fetch('/api/memories', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey }, body: JSON.stringify({ code: row.code, name: row.name, person: row.person, image: row.img, thumb: row.thumb, caption: row.caption, taken_on: row.taken_on, place: row.place }) });
+  let r;
+  try { r = await post(row); } catch (e) { await qAdd(row); return 'queued'; }
   if (r.status === 401) { adminKey = ''; try { localStorage.removeItem('wfAdmin'); } catch (e) {} adminUI(); throw new Error('key'); }
+  if (r.status >= 500) { await qAdd(row); return 'queued'; }
   if (!r.ok) throw new Error((await r.text()) || 'Save failed');
+  return 'saved';
 };
+let flushing = false;
+async function flushQueue() {
+  if (flushing || !navigator.onLine || !adminKey) return;
+  flushing = true; let sent = 0;
+  try {
+    for (const { k, row } of await qAll()) {
+      const r = await post(row);
+      if (r.ok || [400, 413, 422].includes(r.status)) { await qDel(k); if (r.ok) sent++; } else break;
+    }
+  } catch (e) {}
+  flushing = false;
+  if (sent) { toast(`${sent} waiting photo${sent > 1 ? 's' : ''} uploaded.`); await refresh(); if (cur) gallery(cur.code); }
+}
+let toastT;
+function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hidden'), 4000); }
+function showLogin() { $('login').classList.remove('hidden'); }
+async function doLogin(key) {
+  const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
+  if (r.ok) { adminKey = key; try { localStorage.setItem('wfAdmin', key); } catch (e) {} adminUI(); }
+  return r.status;
+}
+async function ensureSession() {
+  if (!adminKey) return;
+  try { const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: adminKey }) }); if (r.status === 401) { adminKey = ''; try { localStorage.removeItem('wfAdmin'); } catch (e) {} adminUI(); } } catch (e) {}
+}
 
 // ---- globe: one textured sphere, no per-country 3D shapes ----
 const feats = COUNTRIES.map((c) => ({ type: 'Feature', properties: { code: c.c && c.c.toLowerCase(), name: c.n }, geometry: c.g }));
@@ -328,9 +388,9 @@ function paintTexture() {
       const x0 = px(q.x0), y0 = py(q.y1), w = Math.max(px(q.x1) - x0, 2), h = Math.max(py(q.y0) - y0, 2);
       x.save(); trace(q.p); x.clip('evenodd');
       x.fillStyle = land; x.fillRect(x0 - 2, y0 - 2, w + 4, h + 4);
-      if (im) { x.globalAlpha = full ? 1 : onlyCollected ? 0 : 0.3; x.drawImage(im, x0, y0, w, h); }
+      if (im) { x.globalAlpha = full ? 1 : onlyCollected ? 0 : wish.has(codeOf(f)) ? 0.65 : 0.3; x.drawImage(im, x0, y0, w, h); }
       x.restore();
-      trace(q.p); x.strokeStyle = full ? gold : 'rgba(255,255,255,.3)'; x.lineWidth = (full ? 3 : 1.2) * (W / 4096); x.stroke();
+      trace(q.p); x.strokeStyle = full ? gold : wish.has(codeOf(f)) ? '#4fd1e0' : 'rgba(255,255,255,.3)'; x.lineWidth = (full ? 3 : wish.has(codeOf(f)) ? 2.6 : 1.2) * (W / 4096); x.stroke();
     });
   });
   world.globeImageUrl(cv.toDataURL('image/jpeg', 0.9));
@@ -338,9 +398,12 @@ function paintTexture() {
 async function refresh() {
   const rows = await all();
   visited = new Set(rows.map((r) => r.code));
-  $('progress').textContent = `${visited.size} of ${allF.filter(codeOf).length} countries collected`;
-  const key = [...visited].sort().join();
+  try { const w = await fetch('/api/wishlist'); if (w.ok) wish = new Set(await w.json()); } catch (e) {}
+  const pending = rows.filter((r) => r.queued).length;
+  $('progress').textContent = `${visited.size} of ${allF.filter(codeOf).length} countries collected` + (pending ? ` · ⏳ ${pending} waiting to upload` : '');
+  const key = [...visited].sort().join() + '|' + [...wish].sort().join();
   if (texReady && key !== texKey) { texKey = key; paintTexture(); }
+  updateWishBtn();
 }
 (async function boot() {
   $('progress').textContent = 'Painting the world…';
@@ -348,9 +411,9 @@ async function refresh() {
     const c = codeOf(f); if (!c || !FLAGS[c]) return res();
     const i = new Image(); i.onload = () => { flagImgs[c] = i; res(); }; i.onerror = () => res(); i.src = flagSrc(c);
   })));
-  visited = new Set((await all()).map((r) => r.code));
-  texKey = [...visited].sort().join(); texReady = true; paintTexture();
-  refresh();
+  await ensureSession();
+  texReady = true; texKey = null;
+  await refresh(); flushQueue();
 })();
 
 function needKey() { $('adminBox').classList.remove('hidden'); $('adminMsg').textContent = 'Log in with your owner key to add photos.'; $('adminKey').focus(); }
@@ -358,22 +421,22 @@ let adminKey = '';
 try { adminKey = localStorage.getItem('wfAdmin') || ''; } catch (e) {}
 function adminUI() { $('adminBtn').textContent = adminKey ? 'Log out' : 'Owner login'; if (adminKey) $('adminBox').classList.add('hidden'); }
 $('adminBtn').onclick = () => {
-  if (adminKey) { adminKey = ''; try { localStorage.removeItem('wfAdmin'); } catch (e) {} adminUI(); $('adminMsg').textContent = ''; if (cur) gallery(cur.code); }
+  if (adminKey) { adminKey = ''; try { localStorage.removeItem('wfAdmin'); } catch (e) {} adminUI(); $('adminMsg').textContent = ''; fetch('/api/login', { method: 'DELETE' }).catch(() => {}); cache = []; try { localStorage.removeItem('wfRows'); } catch (e) {} refresh(); if (cur) gallery(cur.code); }
   else $('adminBox').classList.toggle('hidden');
 };
 $('adminGo').onclick = async () => {
   const key = $('adminKey').value.trim(); if (!key) return;
   $('adminMsg').textContent = 'Checking…';
-  const resp = await fetch('/api/memories?id=0', { method: 'DELETE', headers: { 'x-admin-key': key } });
-  if (!resp.ok) { $('adminMsg').textContent = resp.status === 403 ? 'The owner key isn’t set on the server yet.' : 'Wrong owner key.'; return; }
-  adminKey = key; try { localStorage.setItem('wfAdmin', key); } catch (e) {}
+  let s; try { s = await doLogin(key); } catch (e) { s = 0; }
+  if (s !== 200) { $('adminMsg').textContent = s === 403 ? 'The owner key isn’t set on the server yet.' : s === 401 ? 'Wrong owner key.' : 'Couldn’t reach the server.'; return; }
+  await refresh();
   $('adminKey').value = ''; $('adminMsg').textContent = 'Logged in. You can add and delete photos.'; adminUI(); if (cur) gallery(cur.code);
 };
 adminUI();
 function fillCaption(c, r) {
   c.textContent = '';
   const b = document.createElement('b'); b.textContent = (r.cover ? '★ ' : '') + (r.person || 'Unnamed friend'); c.append(b);
-  [r.caption, [r.date, r.place].filter(Boolean).join(' · ')].filter(Boolean).forEach((s) => { const d = document.createElement('div'); d.textContent = s; c.append(d); });
+  [r.caption, [r.date, r.place].filter(Boolean).join(' · '), r.queued ? '⏳ Waiting to upload' : ''].filter(Boolean).forEach((s) => { const d = document.createElement('div'); d.textContent = s; c.append(d); });
 }
 async function gallery(code) {
   const rows = (await all()).filter((r) => r.code === code).reverse().sort((a, b) => (b.cover ? 1 : 0) - (a.cover ? 1 : 0));
@@ -383,7 +446,7 @@ async function gallery(code) {
     const f = document.createElement('figure'), i = document.createElement('img'), c = document.createElement('figcaption');
     i.src = n === 0 ? r.img : r.thumb; i.alt = 'Photo from ' + r.name; fillCaption(c, r);
     if (n === 0) f.className = 'first';
-    if (adminKey) {
+    if (adminKey && !r.queued) {
       const d = document.createElement('button');
       d.className = 'del'; d.textContent = '✕'; d.title = 'Delete this photo'; d.setAttribute('aria-label', 'Delete this photo');
       d.onclick = async () => {
@@ -406,7 +469,7 @@ function openCountry(d) {
   selected = d; cur = { code, name: d.properties.name };
   $('pFlag').src = flagSrc(code); $('pName').textContent = cur.name;
   $('panel').classList.remove('hidden');
-  gallery(code);
+  gallery(code); updateWishBtn();
   const c = centre(d.geometry);
   ctl.autoRotate = false;
   world.ringsData([{ lat: c.lat, lng: c.lng }]);
@@ -564,7 +627,7 @@ $('bkBtn').onclick = async () => {
   const body = $('sheetBody'), msg = document.createElement('p'), bar = document.createElement('div'), fill = document.createElement('i');
   msg.className = 'muted'; bar.className = 'bar'; bar.append(fill); body.append(msg, bar);
   if (!window.JSZip) { msg.textContent = 'The zip tool didn’t load. Check your connection and reload.'; return; }
-  const rows = await all();
+  const rows = (await all()).filter((r) => !r.queued);
   if (!rows.length) { msg.textContent = 'No photos to back up yet.'; return; }
   const zip = new JSZip(); let done = 0, failed = 0;
   zip.file('photos.json', JSON.stringify(rows.map(({ img, thumb, ...r }) => r), null, 2));
@@ -588,6 +651,44 @@ addEventListener('appinstalled', () => $('installBtn').classList.add('hidden'));
 $('installBtn').onclick = async () => { if (!installEv) return; installEv.prompt(); await installEv.userChoice; installEv = null; $('installBtn').classList.add('hidden'); };
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 
+// ---- wishlist + login screen ----
+function updateWishBtn() {
+  if (!cur) return;
+  const b = $('wishBtn');
+  b.classList.toggle('hidden', visited.has(cur.code) || !adminKey);
+  b.textContent = wish.has(cur.code) ? '★ On your wishlist (tap to remove)' : '☆ Add to wishlist';
+}
+$('wishBtn').onclick = async () => {
+  if (!cur || !adminKey) return;
+  const on = wish.has(cur.code);
+  const r = await fetch(on ? '/api/wishlist?code=' + cur.code : '/api/wishlist', { method: on ? 'DELETE' : 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey }, body: on ? undefined : JSON.stringify({ code: cur.code }) }).catch(() => null);
+  if (!r || !r.ok) { toast('Couldn’t update the wishlist. Check your connection.'); return; }
+  toast(on ? 'Removed from your wishlist' : 'Added to your wishlist');
+  texKey = null; await refresh();
+};
+$('wishListBtn').onclick = () => {
+  sheetEl('Wishlist');
+  const list = names.filter((c) => wish.has(c.code) && !visited.has(c.code)), body = $('sheetBody');
+  if (!list.length) { body.textContent = 'Nothing here yet. Open a country and tap “Add to wishlist”.'; return; }
+  list.forEach((c) => {
+    const b = document.createElement('button'), im = document.createElement('img');
+    b.className = 'wrow'; im.src = flagSrc(c.code); im.alt = ''; b.append(im, c.f.properties.name);
+    b.onclick = () => { $('sheet').classList.add('hidden'); openCountry(c.f); };
+    body.append(b);
+  });
+};
+$('loginGo').onclick = async () => {
+  const key = $('loginKey').value.trim(); if (!key) return;
+  $('loginMsg').textContent = 'Checking…';
+  let s; try { s = await doLogin(key); } catch (e) { s = 0; }
+  if (s === 200) { $('login').classList.add('hidden'); $('loginKey').value = ''; $('loginMsg').textContent = ''; await refresh(); flushQueue(); if (cur) gallery(cur.code); }
+  else $('loginMsg').textContent = s === 403 ? 'The owner key isn’t set on the server yet.' : s === 401 ? 'Wrong owner key.' : 'Couldn’t reach the server. Check your connection.';
+};
+$('loginKey').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loginGo').click(); });
+$('loginSkip').onclick = () => $('login').classList.add('hidden');
+addEventListener('online', flushQueue);
+setInterval(flushQueue, 30000);
+
 $('lb').onclick = () => $('lb').classList.add('hidden');
 addEventListener('keydown', (e) => { if (e.key === 'Escape') $('lb').classList.add('hidden'); });
 $('closePanel').onclick = () => { $('panel').classList.add('hidden'); selected = null; world.ringsData([]); };
@@ -601,8 +702,9 @@ const shrink = (src, max = 720) => new Promise((res) => {
 });
 async function savePhoto(dataUrl, person, extra = {}) {
   const thumb = await shrink(dataUrl, 320);
-  await add({ code: cur.code, name: cur.name, person: person || null, ...extra, img: dataUrl, thumb, at: Date.now() });
+  const out = await add({ code: cur.code, name: cur.name, person: person || null, ...extra, img: dataUrl, thumb, at: Date.now() });
   await Promise.all([gallery(cur.code), refresh()]);
+  if (out === 'queued') toast('No signal. Saved on this device and will upload automatically.'); else flushQueue();
 }
 let stream = null, facing = 'user', shot = null;
 const stop = () => { stream && stream.getTracks().forEach((t) => t.stop()); stream = null; };

@@ -1,5 +1,5 @@
 import { sql, init } from './_db.js';
-import { isOwner } from './_auth.js';
+import { guard } from './_auth.js';
 
 const JPEG = 'data:image/jpeg;base64,';
 const text = (v, max) => (v ? String(v).trim().slice(0, max) || null : null);
@@ -7,6 +7,7 @@ const day = (v) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v :
 
 export default async function handler(req, res) {
   try {
+    if (!guard(req, res)) return;
     await init();
 
     if (req.method === 'GET') {
@@ -18,10 +19,6 @@ export default async function handler(req, res) {
       res.setHeader('Cache-Control', 'no-store');
       return res.status(200).json(rows);
     }
-
-    // Everything below changes data, so it is owner-only.
-    if (!process.env.ADMIN_KEY) return res.status(403).send('Owner key is not set on the server');
-    if (!isOwner(req)) return res.status(401).send('Owner key required');
 
     if (req.method === 'POST') {
       const { code, name, person, image, thumb, caption, taken_on, place } = req.body || {};
