@@ -85,22 +85,27 @@ button{touch-action:manipulation}
 .pbig{font:700 56px/1 Georgia,serif;color:var(--gold)}
 .psub{color:var(--mut);font-size:14px;margin-top:4px}
 .ring{width:120px;height:120px;flex:none}
-.ring circle{fill:none;stroke-width:10}.ring .rt{stroke:var(--line)}
-.ring .rf{stroke:var(--gold);stroke-linecap:round;transform:rotate(-90deg);transform-origin:60px 60px}
+.ring circle{fill:none;stroke-width:10}.ring .rt{stroke:var(--track)}
+.ring .rf{stroke:url(#rg);stroke-linecap:round;transform:rotate(-90deg);transform-origin:60px 60px}
 .ring text{fill:var(--ink);font:700 22px Georgia,serif}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
-.pcard{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.pcard.done{border-color:var(--gold)}
+.pcard{border:1px solid var(--edge);background:var(--soft);border-radius:12px;padding:12px 14px}
+.pcard.done{border-color:var(--acc)}
+.pcard .bar i{background:var(--acc,var(--gold))}
+.pname::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--acc,var(--gold));margin-right:8px}
 .ptop{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
 .pname{font-weight:600}.pcount{color:var(--mut);font-variant-numeric:tabular-nums}
 .pnote{color:var(--mut);font-size:12px;margin-top:6px}
 .pcard .bar{height:8px}.bar i{transition:width .6s ease}
 .pgo{width:100%;margin-top:14px}
 @media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+:root{--track:rgba(16,34,47,.1);--soft:rgba(16,34,47,.04);--edge:rgba(16,34,47,.14)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--track:rgba(255,255,255,.08);--soft:rgba(255,255,255,.04);--edge:rgba(255,255,255,.1)}}
+:root[data-theme="dark"]{--track:rgba(255,255,255,.08);--soft:rgba(255,255,255,.04);--edge:rgba(255,255,255,.1)}
 .sheetBox{width:min(920px,100%);max-height:88vh;overflow:auto}
 .sheetBox h2{margin:0 0 12px;font-family:Georgia,serif}
 .crow{margin:12px 0}.crow b{display:flex;justify-content:space-between;font-weight:400;margin-bottom:4px}
-.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
+.bar{height:10px;border-radius:5px;background:var(--track);overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
 .wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
 .wall figure{margin:0;position:relative;cursor:zoom-in}
 .wall img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;display:block}
@@ -472,6 +477,7 @@ $('rndBtn').onclick = () => {
   openCountry(pool[Math.floor(Math.random() * pool.length)].f);
 };
 $('onlyBtn').onclick = () => { onlyCollected = !onlyCollected; $('onlyBtn').setAttribute('aria-pressed', String(onlyCollected)); paintTexture(); };
+const CCOL = { AF: '#e0a030', AS: '#e8605c', EU: '#4f8df0', NA: '#2fb585', SA: '#9a6cf0', OC: '#20b5c8', AN: '#7fa3bd' };
 $('progBtn').onclick = () => {
   sheetEl('Your progress');
   const tot = {}, got = {};
@@ -480,13 +486,13 @@ $('progBtn').onclick = () => {
   const body = $('sheetBody');
   const hero = document.createElement('div'); hero.className = 'phero';
   hero.innerHTML = `<div><div class="pbig">${have}</div><div class="psub">of ${total} countries collected</div><div class="psub">${total - have} to go</div></div>
-    <svg class="ring" viewBox="0 0 120 120" role="img" aria-label="${pct} percent collected"><circle class="rt" cx="60" cy="60" r="52"/><circle class="rf" cx="60" cy="60" r="52" stroke-dasharray="${((pct / 100) * 326.7).toFixed(1)} 326.7"/><text x="60" y="68" text-anchor="middle">${pct}%</text></svg>`;
+    <svg class="ring" viewBox="0 0 120 120" role="img" aria-label="${pct} percent collected"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2b84b"/><stop offset="1" stop-color="#ef7a5c"/></linearGradient></defs><circle class="rt" cx="60" cy="60" r="52"/><circle class="rf" cx="60" cy="60" r="52" stroke-dasharray="${((pct / 100) * 326.7).toFixed(1)} 326.7"/><text x="60" y="68" text-anchor="middle">${pct}%</text></svg>`;
   const grid = document.createElement('div'); grid.className = 'pgrid';
   Object.keys(CNAMES).filter((k) => tot[k]).sort((x, y) => (got[y] || 0) / tot[y] - (got[x] || 0) / tot[x] || tot[y] - tot[x]).forEach((k) => {
     const g = got[k] || 0, n = tot[k];
     const card = document.createElement('div'), top = document.createElement('div'), nm = document.createElement('span'), ct = document.createElement('span');
     const bar = document.createElement('div'), fill = document.createElement('i'), note = document.createElement('div');
-    card.className = 'pcard' + (g === n ? ' done' : ''); top.className = 'ptop'; nm.className = 'pname'; ct.className = 'pcount'; bar.className = 'bar'; note.className = 'pnote';
+    card.className = 'pcard' + (g === n ? ' done' : ''); card.style.setProperty('--acc', CCOL[k]); top.className = 'ptop'; nm.className = 'pname'; ct.className = 'pcount'; bar.className = 'bar'; note.className = 'pnote';
     nm.textContent = CNAMES[k]; ct.textContent = `${g} / ${n}`; note.textContent = g === n ? '★ Complete' : `${n - g} to go`;
     fill.style.width = '0%'; requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = (g / n) * 100 + '%'; }));
     bar.append(fill); top.append(nm, ct); card.append(top, bar, note); grid.append(card);
