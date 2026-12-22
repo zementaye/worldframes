@@ -81,6 +81,22 @@ button{touch-action:manipulation}
   .camBox{padding:14px;max-height:94vh;overflow:auto}.camBox video,.camBox img{max-height:48vh}
   .row button{flex:1 1 42%}#snap{flex:1 1 100%;min-height:58px;font-size:18px}
 }
+.phero{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:4px 4px 18px}
+.pbig{font:700 56px/1 Georgia,serif;color:var(--gold)}
+.psub{color:var(--mut);font-size:14px;margin-top:4px}
+.ring{width:120px;height:120px;flex:none}
+.ring circle{fill:none;stroke-width:10}.ring .rt{stroke:var(--line)}
+.ring .rf{stroke:var(--gold);stroke-linecap:round;transform:rotate(-90deg);transform-origin:60px 60px}
+.ring text{fill:var(--ink);font:700 22px Georgia,serif}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.pcard{border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.pcard.done{border-color:var(--gold)}
+.ptop{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.pname{font-weight:600}.pcount{color:var(--mut);font-variant-numeric:tabular-nums}
+.pnote{color:var(--mut);font-size:12px;margin-top:6px}
+.pcard .bar{height:8px}.bar i{transition:width .6s ease}
+.pgo{width:100%;margin-top:14px}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
 .sheetBox{width:min(920px,100%);max-height:88vh;overflow:auto}
 .sheetBox h2{margin:0 0 12px;font-family:Georgia,serif}
 .crow{margin:12px 0}.crow b{display:flex;justify-content:space-between;font-weight:400;margin-bottom:4px}
@@ -456,18 +472,28 @@ $('rndBtn').onclick = () => {
   openCountry(pool[Math.floor(Math.random() * pool.length)].f);
 };
 $('onlyBtn').onclick = () => { onlyCollected = !onlyCollected; $('onlyBtn').setAttribute('aria-pressed', String(onlyCollected)); paintTexture(); };
-function barRow(label, got, tot) {
-  const row = document.createElement('div'), b = document.createElement('b'), bar = document.createElement('div'), fill = document.createElement('i');
-  row.className = 'crow'; bar.className = 'bar';
-  b.append(label, `${got} / ${tot}`); fill.style.width = (tot ? (got / tot) * 100 : 0) + '%';
-  bar.append(fill); row.append(b, bar); return row;
-}
 $('progBtn').onclick = () => {
   sheetEl('Your progress');
   const tot = {}, got = {};
   names.forEach((c) => { const k = CONT[c.code] || 'AS'; tot[k] = (tot[k] || 0) + 1; if (visited.has(c.code)) got[k] = (got[k] || 0) + 1; });
-  $('sheetBody').append(barRow('All countries', names.filter((c) => visited.has(c.code)).length, names.length));
-  Object.keys(CNAMES).forEach((k) => { if (tot[k]) $('sheetBody').append(barRow(CNAMES[k], got[k] || 0, tot[k])); });
+  const have = names.filter((c) => visited.has(c.code)).length, total = names.length, pct = total ? Math.round((have / total) * 100) : 0;
+  const body = $('sheetBody');
+  const hero = document.createElement('div'); hero.className = 'phero';
+  hero.innerHTML = `<div><div class="pbig">${have}</div><div class="psub">of ${total} countries collected</div><div class="psub">${total - have} to go</div></div>
+    <svg class="ring" viewBox="0 0 120 120" role="img" aria-label="${pct} percent collected"><circle class="rt" cx="60" cy="60" r="52"/><circle class="rf" cx="60" cy="60" r="52" stroke-dasharray="${((pct / 100) * 326.7).toFixed(1)} 326.7"/><text x="60" y="68" text-anchor="middle">${pct}%</text></svg>`;
+  const grid = document.createElement('div'); grid.className = 'pgrid';
+  Object.keys(CNAMES).filter((k) => tot[k]).sort((x, y) => (got[y] || 0) / tot[y] - (got[x] || 0) / tot[x] || tot[y] - tot[x]).forEach((k) => {
+    const g = got[k] || 0, n = tot[k];
+    const card = document.createElement('div'), top = document.createElement('div'), nm = document.createElement('span'), ct = document.createElement('span');
+    const bar = document.createElement('div'), fill = document.createElement('i'), note = document.createElement('div');
+    card.className = 'pcard' + (g === n ? ' done' : ''); top.className = 'ptop'; nm.className = 'pname'; ct.className = 'pcount'; bar.className = 'bar'; note.className = 'pnote';
+    nm.textContent = CNAMES[k]; ct.textContent = `${g} / ${n}`; note.textContent = g === n ? '★ Complete' : `${n - g} to go`;
+    fill.style.width = '0%'; requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = (g / n) * 100 + '%'; }));
+    bar.append(fill); top.append(nm, ct); card.append(top, bar, note); grid.append(card);
+  });
+  const go = document.createElement('button'); go.className = 'primary pgo'; go.textContent = '🎲 Collect a new country';
+  go.onclick = () => { $('sheet').classList.add('hidden'); $('rndBtn').click(); };
+  body.append(hero, grid, go);
 };
 let wallRows = [];
 $('wallBtn').onclick = async () => {
