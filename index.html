@@ -114,7 +114,7 @@ button{touch-action:manipulation}
 .pop div{font:700 24px Georgia,serif;color:#fff;text-shadow:0 2px 12px #000;animation:pop 1.6s ease both}
 @keyframes pop{0%{transform:scale(.3);opacity:0}20%{transform:scale(1.15);opacity:1}35%{transform:scale(.95)}50%{transform:scale(1.03)}65%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
 @media (prefers-reduced-motion:reduce){.pop img,.pop div{animation:none}}
-.bar{display:none}
+.qbar{display:none}
 .camBox label.chk{display:flex;align-items:center;margin-top:10px;font-size:14px;color:var(--ink)}
 .camBox label.chk input{width:auto;margin:0 10px 0 0;padding:0}
 .res2{list-style:none;margin:6px 0 0;padding:0;max-height:34vh;overflow:auto}
@@ -124,9 +124,9 @@ button{touch-action:manipulation}
 .grab{display:none}
 .tools button[aria-pressed=true]#evBtn{background:var(--gold);color:#1a1304;border-color:var(--gold)}
 @media (max-width:700px){
-  .bar{display:flex;position:fixed;left:0;right:0;bottom:0;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--card);backdrop-filter:blur(10px);border-top:1px solid var(--line);z-index:4}
-  .bar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;font-size:12px;min-height:52px;border-radius:12px}
-  .bar .ic{font-size:20px;line-height:1}
+  .qbar{display:flex;position:fixed;left:0;right:0;bottom:0;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--card);backdrop-filter:blur(10px);border-top:1px solid var(--line);z-index:4}
+  .qbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;font-size:12px;min-height:52px;border-radius:12px}
+  .qbar .ic{font-size:20px;line-height:1}
   .tools #rndBtn,.tools #wishListBtn{display:none}
   .panel{top:auto;bottom:calc(68px + env(safe-area-inset-bottom,0px));height:min(60vh,540px);width:100%;border-left:none;border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:14px 18px 18px;animation:slideUp .25s ease}
   .grab{display:block;height:24px;margin:0 0 4px;touch-action:none}
@@ -136,6 +136,7 @@ button{touch-action:manipulation}
 }
 @keyframes slideUp{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.panel{animation:none}}
+#still{object-fit:contain!important}
 .sheetBox{width:min(920px,100%);max-height:88vh;overflow:auto}
 .sheetBox h2{margin:0 0 12px;font-family:Georgia,serif}
 .crow{margin:12px 0}.crow b{display:flex;justify-content:space-between;font-weight:400;margin-bottom:4px}
@@ -171,6 +172,7 @@ button{touch-action:manipulation}
   <button id="wallBtn">Photo wall</button>
   <button id="wishListBtn">Wishlist</button>
   <button id="evBtn">📌 Event</button>
+  <button id="unBtn" aria-pressed="false">193 UN only</button>
   <button id="bkBtn">Backup</button>
   <button id="installBtn" class="hidden">Install app</button>
 </div>
@@ -232,7 +234,7 @@ button{touch-action:manipulation}
   </div>
 </div>
 
-<nav id="bar" class="bar" aria-label="Quick actions">
+<nav id="bar" class="qbar" aria-label="Quick actions">
   <button id="bSearch"><span class="ic">🔍</span>Search</button>
   <button id="bAdd" class="primary"><span class="ic">📷</span>Add photo</button>
   <button id="bRand"><span class="ic">🎲</span>Random</button>
@@ -279,11 +281,14 @@ button{touch-action:manipulation}
       <label>Place or event <input id="cPlace" type="text" maxlength="80" /></label>
     </details>
     <label class="chk"><input type="checkbox" id="keepOpen" /> Stay in the camera for another photo after saving</label>
+    <div id="upWrap" class="bar hidden"><i id="upFill"></i></div>
     <p id="camMsg" class="muted"></p>
     <div class="row">
       <button id="flip">Flip camera</button>
       <button id="snap" class="primary">Capture</button>
       <button id="retake" class="hidden">Retake</button>
+      <button id="rotBtn" class="hidden">Rotate ↻</button>
+      <button id="cropBtn" class="hidden">Crop: Original</button>
       <button id="save" class="primary hidden">Save to <span id="saveName"></span></button>
       <button id="camClose">Cancel</button>
     </div>
@@ -304,6 +309,7 @@ const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v
 // ---- photo storage: Neon Postgres through /api, plus an offline upload queue ----
 const mapRow = (m) => ({ code: m.country_code, name: m.country_name, person: m.person_name, caption: m.caption, date: m.taken_on, place: m.place, cover: m.cover, id: m.id, img: '/api/photo?id=' + m.id, thumb: '/api/photo?id=' + m.id + '&t=1', at: m.at });
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: (k) => { try { localStorage.removeItem(k); } catch (e) {} } };
+let unOnly = ls.get('wfUN') === '1';
 let locked = !!ls.get('wfBio'), bioAvail = false, lockResolve = null, popT = null, prefetching = false, openedAt = 0;
 let cache = [], wish = new Set();
 try { cache = JSON.parse(localStorage.getItem('wfRows') || '[]').map(mapRow); } catch (e) {}
@@ -327,12 +333,22 @@ const all = async () => {
   return cache.concat(q.map(({ k, row }) => ({ code: row.code, name: row.name, person: row.person, caption: row.caption, date: row.taken_on, place: row.place, cover: false, id: 'q' + k, img: row.img, thumb: row.thumb || row.img, at: Date.now(), queued: true })));
 };
 const post = (row) => fetch('/api/memories', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey }, body: JSON.stringify({ code: row.code, name: row.name, person: row.person, image: row.img, thumb: row.thumb, caption: row.caption, taken_on: row.taken_on, place: row.place }) });
-const add = async (row) => {
+function postXhr(row, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest(); x.open('POST', '/api/memories'); x.timeout = 90000;
+    x.setRequestHeader('Content-Type', 'application/json'); x.setRequestHeader('x-admin-key', adminKey);
+    if (x.upload && onProgress) x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.onload = () => resolve({ status: x.status, ok: x.status >= 200 && x.status < 300, text: x.responseText });
+    x.onerror = x.ontimeout = () => reject(new Error('network'));
+    x.send(JSON.stringify({ code: row.code, name: row.name, person: row.person, image: row.img, thumb: row.thumb, caption: row.caption, taken_on: row.taken_on, place: row.place }));
+  });
+}
+const add = async (row, onProgress) => {
   let r;
-  try { r = await post(row); } catch (e) { await qAdd(row); return 'queued'; }
+  try { r = await postXhr(row, onProgress); } catch (e) { await qAdd(row); return 'queued'; }
   if (r.status === 401) { adminKey = ''; try { localStorage.removeItem('wfAdmin'); } catch (e) {} adminUI(); throw new Error('key'); }
   if (r.status >= 500) { await qAdd(row); return 'queued'; }
-  if (!r.ok) throw new Error((await r.text()) || 'Save failed');
+  if (!r.ok) throw new Error(r.status === 413 ? 'the photo is too large' : (r.text || 'save failed').slice(0, 60));
   return 'saved';
 };
 let flushing = false;
@@ -446,6 +462,11 @@ document.addEventListener('pointerleave', hideTip);
 let maxTex = 4096;
 try { maxTex = world.renderer().capabilities.maxTextureSize; } catch (e) {}
 const W = maxTex >= 8192 && innerWidth > 900 ? 8192 : 4096, H = W / 2, flagImgs = {};
+function drawFlag(x, im, x0, y0, w, h, main) {
+  if (main) { x.drawImage(im, x0, y0, w, h); return; }
+  const s = Math.max(w / im.width, h / im.height), dw = im.width * s, dh = im.height * s;   // islands and exclaves: crop, don't stretch
+  x.drawImage(im, x0 + (w - dw) / 2, y0 + (h - dh) / 2, dw, dh);
+}
 function paintTexture() {
   const land = css('--land'), sea = css('--sea'), gold = css('--gold');
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -455,11 +476,12 @@ function paintTexture() {
   const trace = (p) => { x.beginPath(); p.forEach((ring) => ring.forEach((c, i) => (i ? x.lineTo(px(c[0]), py(c[1])) : x.moveTo(px(c[0]), py(c[1]))))); };
   [...idx, ...dotIdx].forEach(({ f, polys }) => {
     const full = visited.has(codeOf(f)), im = flagImgs[codeOf(f)];
+    const main = polys.reduce((a, b) => ((b.x1 - b.x0) * (b.y1 - b.y0) > (a.x1 - a.x0) * (a.y1 - a.y0) ? b : a), polys[0]);
     polys.forEach((q) => {
       const x0 = px(q.x0), y0 = py(q.y1), w = Math.max(px(q.x1) - x0, 2), h = Math.max(py(q.y0) - y0, 2);
       x.save(); trace(q.p); x.clip('evenodd');
       x.fillStyle = land; x.fillRect(x0 - 2, y0 - 2, w + 4, h + 4);
-      if (im) { x.globalAlpha = full ? 1 : onlyCollected ? 0 : wish.has(codeOf(f)) ? 0.65 : 0.3; x.drawImage(im, x0, y0, w, h); }
+      if (im) { x.globalAlpha = full ? 1 : onlyCollected ? 0 : wish.has(codeOf(f)) ? 0.65 : 0.3; drawFlag(x, im, x0, y0, w, h, q === main); }
       x.restore();
       trace(q.p); x.strokeStyle = full ? gold : wish.has(codeOf(f)) ? '#4fd1e0' : 'rgba(255,255,255,.3)'; x.lineWidth = (full ? 3 : wish.has(codeOf(f)) ? 2.6 : 1.2) * (W / 4096); x.stroke();
     });
@@ -472,7 +494,7 @@ async function refresh() {
   try { const w = await fetch('/api/wishlist'); if (w.ok) wish = new Set(await w.json()); } catch (e) {}
   renderPeople(rows); prefetchThumbs(rows);
   const pending = rows.filter((r) => r.queued).length;
-  $('progress').textContent = `${visited.size} of ${allF.filter(codeOf).length} countries collected` + (pending ? ` · ⏳ ${pending} waiting to upload` : '');
+  $('progress').textContent = `${scopeNow().have} of ${scopeNow().total} ${unOnly ? 'UN countries' : 'countries'} collected` + (pending ? ` · ⏳ ${pending} waiting to upload` : '');
   const key = [...visited].sort().join() + '|' + [...wish].sort().join();
   if (texReady && key !== texKey) { texKey = key; paintTexture(); }
   updateWishBtn();
@@ -609,8 +631,8 @@ const sheetEl = (title) => { $('sheetTitle').textContent = title; $('sheetBody')
 $('sheetClose').onclick = () => $('sheet').classList.add('hidden');
 addEventListener('keydown', (e) => { if (e.key === 'Escape') $('sheet').classList.add('hidden'); });
 $('rndBtn').onclick = () => {
-  const open = names.filter((c) => !visited.has(c.code));
-  const pool = open.length ? open : names;
+  const sc = names.filter((c) => inScope(c.code)), open = sc.filter((c) => !visited.has(c.code));
+  const pool = open.length ? open : sc;
   openCountry(pool[Math.floor(Math.random() * pool.length)].f);
 };
 $('onlyBtn').onclick = () => { onlyCollected = !onlyCollected; $('onlyBtn').setAttribute('aria-pressed', String(onlyCollected)); paintTexture(); };
@@ -618,8 +640,8 @@ const CCOL = { AF: '#e0a030', AS: '#e8605c', EU: '#4f8df0', NA: '#2fb585', SA: '
 $('progBtn').onclick = () => {
   sheetEl('Your progress');
   const tot = {}, got = {};
-  names.forEach((c) => { const k = CONT[c.code] || 'AS'; tot[k] = (tot[k] || 0) + 1; if (visited.has(c.code)) got[k] = (got[k] || 0) + 1; });
-  const have = names.filter((c) => visited.has(c.code)).length, total = names.length, pct = total ? Math.round((have / total) * 100) : 0;
+  names.filter((c) => inScope(c.code)).forEach((c) => { const k = CONT[c.code] || 'AS'; tot[k] = (tot[k] || 0) + 1; if (visited.has(c.code)) got[k] = (got[k] || 0) + 1; });
+  const have = scopeNow().have, total = scopeNow().total, pct = total ? Math.round((have / total) * 100) : 0;
   const body = $('sheetBody');
   const hero = document.createElement('div'); hero.className = 'phero';
   hero.innerHTML = `<div><div class="pbig">${have}</div><div class="psub">of ${total} countries collected</div><div class="psub">${total - have} to go</div></div>
@@ -923,6 +945,41 @@ async function saveShared(c) {
   else toast('Couldn’t save the shared photo. Try again.');
 }
 
+// ---- battery saver, UN switch, rotate/crop ----
+let idleT = null, asleep = false;
+function wake() {
+  if (asleep) { world.resumeAnimation(); asleep = false; }
+  clearTimeout(idleT);
+  idleT = setTimeout(() => { if (!document.hidden) { ctl.autoRotate = false; world.pauseAnimation(); asleep = true; } }, 20000);
+}
+['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'].forEach((ev) => addEventListener(ev, wake, { passive: true }));
+document.addEventListener('visibilitychange', () => { if (document.hidden) { world.pauseAnimation(); asleep = true; } else wake(); });
+wake();
+
+const UN = new Set('AF AL DZ AD AO AG AR AM AU AT AZ BS BH BD BB BY BE BZ BJ BT BO BA BW BR BN BG BF BI CV KH CM CA CF TD CL CN CO KM CG CD CR CI HR CU CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FJ FI FR GA GM GE DE GH GR GD GT GN GW GY HT HN HU IS IN ID IR IQ IE IL IT JM JP JO KZ KE KI KP KR KW KG LA LV LB LS LR LY LI LT LU MG MW MY MV ML MT MH MR MU MX FM MD MC MN ME MA MZ MM NA NR NP NL NZ NI NE NG MK NO OM PK PW PA PG PY PE PH PL PT QA RO RU RW KN LC VC WS SM ST SA SN RS SC SL SG SK SI SB SO ZA SS ES LK SD SR SE CH SY TJ TZ TH TL TG TO TT TN TR TM TV UG UA AE GB US UY UZ VU VE VN YE ZM ZW'.split(' ').map((c) => c.toLowerCase()));
+const inScope = (c) => !unOnly || UN.has(c);
+function scopeNow() { const s = names.filter((c) => inScope(c.code)); return { total: s.length, have: s.filter((c) => visited.has(c.code)).length }; }
+function updateUnBtn() { $('unBtn').setAttribute('aria-pressed', String(unOnly)); }
+updateUnBtn();
+$('unBtn').onclick = () => { unOnly = !unOnly; ls.set('wfUN', unOnly ? '1' : '0'); updateUnBtn(); refresh(); toast(unOnly ? 'Counting the 193 UN countries only.' : 'Counting every country and territory.'); };
+
+function upProgress(p) { const n = Math.round(p * 100); $('upFill').style.width = n + '%'; $('camMsg').textContent = 'Uploading… ' + n + '%'; }
+let shotSrc = null, rot = 0, asp = 0;
+const ASPECTS = [['Original', 0], ['Square', 1], ['3:4', 3 / 4], ['4:3', 4 / 3]];
+const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.src = src; });
+async function renderShot() {
+  const i = await loadImg(shotSrc), sw = rot % 2 ? i.height : i.width, sh = rot % 2 ? i.width : i.height;
+  const rc = document.createElement('canvas'); rc.width = sw; rc.height = sh;
+  const rx = rc.getContext('2d'); rx.translate(sw / 2, sh / 2); rx.rotate((rot * Math.PI) / 2); rx.drawImage(i, -i.width / 2, -i.height / 2);
+  let cw = sw, ch = sh; const a = ASPECTS[asp][1];
+  if (a) { if (sw / sh > a) cw = sh * a; else ch = sw / a; }
+  const cc = document.createElement('canvas'); cc.width = cw; cc.height = ch;
+  cc.getContext('2d').drawImage(rc, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, cw, ch);
+  shot = await shrink(cc.toDataURL('image/jpeg', 0.92)); $('still').src = shot;
+}
+$('rotBtn').onclick = () => { rot = (rot + 1) % 4; renderShot(); };
+$('cropBtn').onclick = () => { asp = (asp + 1) % ASPECTS.length; $('cropBtn').textContent = 'Crop: ' + ASPECTS[asp][0]; renderShot(); };
+
 $('lb').onclick = () => $('lb').classList.add('hidden');
 addEventListener('keydown', (e) => { if (e.key === 'Escape') $('lb').classList.add('hidden'); });
 $('closePanel').onclick = () => { $('panel').classList.add('hidden'); selected = null; world.ringsData([]); };
@@ -934,10 +991,10 @@ const shrink = (src, max = 720) => new Promise((res) => {
   i.onerror = () => res(null);
   i.src = src;
 });
-async function savePhoto(dataUrl, person, extra = {}) {
+async function savePhoto(dataUrl, person, extra = {}, onProgress) {
   const thumb = await shrink(dataUrl, 320);
   const c0 = cur, wasNew = !visited.has(c0.code);
-  const out = await add({ code: cur.code, name: cur.name, person: person || null, ...extra, img: dataUrl, thumb, at: Date.now() });
+  const out = await add({ code: cur.code, name: cur.name, person: person || null, ...extra, img: dataUrl, thumb, at: Date.now() }, onProgress);
   await Promise.all([gallery(cur.code), refresh()]);
   if (wasNew) celebrate(c0.code, c0.name);
   if (out === 'queued') toast('No signal. Saved on this device and will upload automatically.'); else { navigator.vibrate && navigator.vibrate(20); flushQueue(); }
@@ -947,7 +1004,7 @@ const stop = () => { stream && stream.getTracks().forEach((t) => t.stop()); stre
 function ui(captured) {
   $('video').classList.toggle('hidden', captured); $('still').classList.toggle('hidden', !captured);
   ['snap', 'flip'].forEach((i) => $(i).classList.toggle('hidden', captured));
-  ['retake', 'save'].forEach((i) => $(i).classList.toggle('hidden', !captured));
+  ['retake', 'save', 'rotBtn', 'cropBtn'].forEach((i) => $(i).classList.toggle('hidden', !captured));
 }
 async function openStream() {
   stop();
@@ -960,15 +1017,15 @@ $('camClose').onclick = () => { stop(); $('cam').classList.add('hidden'); };
 $('snap').onclick = async () => {
   const v = $('video'); if (!v.videoWidth) return;
   const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
-  shot = await shrink(c.toDataURL('image/jpeg', 0.9)); $('still').src = shot; ui(true);
+  shot = await shrink(c.toDataURL('image/jpeg', 0.9)); shotSrc = shot; rot = 0; asp = 0; $('cropBtn').textContent = 'Crop: Original'; $('still').src = shot; ui(true);
 };
 $('retake').onclick = () => { shot = null; ui(false); };
 $('save').onclick = async () => {
   if (!shot) return;
-  $('save').disabled = true; $('camMsg').textContent = 'Saving…';
-  try { await savePhoto(shot, $('person').value.trim(), { caption: $('cCap').value.trim() || null, taken_on: $('cDate').value || null, place: $('cPlace').value.trim() || null }); $('person').value = ''; $('cCap').value = ''; $('camMsg').textContent = ''; if ($('keepOpen').checked) { shot = null; ui(false); prefillCam(); toast('Saved. Ready for the next photo.'); if (!stream) openStream(); } else { $('cPlace').value = ''; stop(); $('cam').classList.add('hidden'); } }
-  catch (e) { $('camMsg').textContent = e.message === 'key' ? 'Owner key rejected. Cancel, log in again and retry.' : 'Couldn’t save the photo. Check your connection and try again.'; }
-  $('save').disabled = false;
+  $('save').disabled = true; $('camMsg').textContent = 'Saving…'; $('upWrap').classList.remove('hidden'); $('upFill').style.width = '0%';
+  try { await savePhoto(shot, $('person').value.trim(), { caption: $('cCap').value.trim() || null, taken_on: $('cDate').value || null, place: $('cPlace').value.trim() || null }, upProgress); $('person').value = ''; $('cCap').value = ''; $('camMsg').textContent = ''; if ($('keepOpen').checked) { shot = null; ui(false); prefillCam(); toast('Saved. Ready for the next photo.'); if (!stream) openStream(); } else { $('cPlace').value = ''; stop(); $('cam').classList.add('hidden'); } }
+  catch (e) { $('camMsg').textContent = e.message === 'key' ? 'Owner key rejected. Cancel, log in again and retry.' : 'Couldn’t save the photo: ' + e.message + '. Tap Save to try again.'; }
+  $('upWrap').classList.add('hidden'); $('save').disabled = false;
 };
 $('pickBtn').onclick = () => (adminKey ? $('file').click() : needKey());
 $('file').onchange = async (e) => {
@@ -976,7 +1033,7 @@ $('file').onchange = async (e) => {
   const url = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
   const small = await shrink(url); e.target.value = '';
   if (!small) { $('pCount').textContent = 'That file couldn’t be read as a photo. Try a JPG or PNG.'; return; }
-  try { await savePhoto(small, '', evFields(new Date(f.lastModified).toLocaleDateString('en-CA'))); const mine = (await all()).filter((x) => x.code === cur.code); if (mine.length && !getEv().on) openEdit(mine[mine.length - 1]); } catch (err) { $('pCount').textContent = 'Couldn’t save the photo. Try again.'; }
+  try { await savePhoto(small, '', evFields(new Date(f.lastModified).toLocaleDateString('en-CA')), (p) => { $('pCount').textContent = 'Uploading… ' + Math.round(p * 100) + '%'; }); const mine = (await all()).filter((x) => x.code === cur.code); if (mine.length && !getEv().on) openEdit(mine[mine.length - 1]); } catch (err) { $('pCount').textContent = err.message === 'key' ? 'Owner key rejected. Log in again.' : 'Couldn’t save the photo: ' + err.message + '.'; }
 };
 $('nativeCam').onchange = $('file').onchange;
 $('nativeBtn').onclick = () => (adminKey ? $('nativeCam').click() : needKey());
