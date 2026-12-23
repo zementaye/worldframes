@@ -193,9 +193,9 @@ button{touch-action:manipulation}
 
 <div id="lock" class="lock hidden" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
   <div class="camBox">
-    <h2 id="lockTitle" style="margin:0 0 6px;font-family:Georgia,serif">WorldFrames is locked</h2>
-    <p id="lockMsg" class="muted">Use your fingerprint or Face ID to open it.</p>
-    <div class="row"><button id="lockGo" class="primary">Unlock</button></div>
+    <h2 id="lockTitle" style="margin:0 0 6px;font-family:Georgia,serif">Log in to WorldFrames</h2>
+    <p id="lockMsg" class="muted">Use your fingerprint or Face ID to log in.</p>
+    <div class="row"><button id="lockGo" class="primary">Log in with fingerprint / Face ID</button></div>
     <details class="more"><summary>Use my owner key instead</summary>
       <label>Owner key <input id="lockKey" type="password" autocomplete="current-password" /></label>
       <div class="row"><button id="lockKeyGo">Open with key</button></div>
@@ -309,7 +309,7 @@ const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v
 // ---- photo storage: Neon Postgres through /api, plus an offline upload queue ----
 const mapRow = (m) => ({ code: m.country_code, name: m.country_name, person: m.person_name, caption: m.caption, date: m.taken_on, place: m.place, cover: m.cover, id: m.id, img: '/api/photo?id=' + m.id, thumb: '/api/photo?id=' + m.id + '&t=1', at: m.at });
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: (k) => { try { localStorage.removeItem(k); } catch (e) {} } };
-let unOnly = ls.get('wfUN') === '1';
+let unOnly = ls.get('wfUN') === '1', lastFetch = 0, gTok = 0;
 let locked = !!ls.get('wfBio'), bioAvail = false, lockResolve = null, popT = null, prefetching = false, openedAt = 0;
 let cache = [], wish = new Set();
 try { cache = JSON.parse(localStorage.getItem('wfRows') || '[]').map(mapRow); } catch (e) {}
@@ -323,14 +323,14 @@ const qAll = async () => {
   const db = await qdb; if (!db) return [];
   return new Promise((res) => { const out = [], rq = db.transaction('q', 'readonly').objectStore('q').openCursor(); rq.onsuccess = () => { const c = rq.result; if (c) { out.push({ k: c.key, row: c.value }); c.continue(); } else res(out); }; rq.onerror = () => res(out); });
 };
+const queuedRows = async () => (await qAll()).map(({ k, row }) => ({ code: row.code, name: row.name, person: row.person, caption: row.caption, date: row.taken_on, place: row.place, cover: false, id: 'q' + k, img: row.img, thumb: row.thumb || row.img, at: Date.now(), queued: true }));
 const all = async () => {
   try {
     const r = await fetch('/api/memories');
     if (r.status === 401) { cache = []; try { localStorage.removeItem('wfRows'); } catch (e) {} showLogin(); }
-    else if (r.ok) { const raw = await r.json(); cache = raw.map(mapRow); try { localStorage.setItem('wfRows', JSON.stringify(raw)); } catch (e) {} }
+    else if (r.ok) { const raw = await r.json(); cache = raw.map(mapRow); lastFetch = Date.now(); try { localStorage.setItem('wfRows', JSON.stringify(raw)); } catch (e) {} }
   } catch (e) {}
-  const q = await qAll();
-  return cache.concat(q.map(({ k, row }) => ({ code: row.code, name: row.name, person: row.person, caption: row.caption, date: row.taken_on, place: row.place, cover: false, id: 'q' + k, img: row.img, thumb: row.thumb || row.img, at: Date.now(), queued: true })));
+  return cache.concat(await queuedRows());
 };
 const post = (row) => fetch('/api/memories', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey }, body: JSON.stringify({ code: row.code, name: row.name, person: row.person, image: row.img, thumb: row.thumb, caption: row.caption, taken_on: row.taken_on, place: row.place }) });
 function postXhr(row, onProgress) {
@@ -490,6 +490,7 @@ function paintTexture() {
 }
 async function refresh() {
   const rows = await all();
+  if (typeof cur !== 'undefined' && cur && !$('panel').classList.contains('hidden')) { gTok++; drawGallery(cur.code, rows); }
   visited = new Set(rows.map((r) => r.code));
   try { const w = await fetch('/api/wishlist'); if (w.ok) wish = new Set(await w.json()); } catch (e) {}
   renderPeople(rows); prefetchThumbs(rows);
@@ -513,7 +514,7 @@ async function refresh() {
 
 function needKey() { $('adminBox').classList.remove('hidden'); $('adminMsg').textContent = 'Log in with your owner key to add photos.'; $('adminKey').focus(); }
 let adminKey = '';
-try { adminKey = localStorage.getItem('wfAdmin') || ''; } catch (e) {}
+adminKey = ls.get('wfBio') ? '' : (ls.get('wfAdmin') || '');   // with fingerprint login on, you start logged out
 function adminUI() { $('adminBtn').textContent = adminKey ? 'Log out' : 'Owner login'; if (adminKey) $('adminBox').classList.add('hidden'); updateBioBtn(); }
 $('adminBtn').onclick = () => {
   if (adminKey) { adminKey = ''; try { localStorage.removeItem('wfAdmin'); } catch (e) {} adminUI(); $('adminMsg').textContent = ''; fetch('/api/login', { method: 'DELETE' }).catch(() => {}); if (window.caches) caches.delete('wf-photos-v1'); ls.del('wfBio'); cache = []; try { localStorage.removeItem('wfRows'); } catch (e) {} refresh(); if (cur) gallery(cur.code); }
@@ -533,8 +534,8 @@ function fillCaption(c, r) {
   const b = document.createElement('b'); b.textContent = (r.cover ? '★ ' : '') + (r.person || 'Unnamed friend'); c.append(b);
   [r.caption, [r.date, r.place].filter(Boolean).join(' · '), r.queued ? '⏳ Waiting to upload' : ''].filter(Boolean).forEach((s) => { const d = document.createElement('div'); d.textContent = s; c.append(d); });
 }
-async function gallery(code) {
-  const rows = (await all()).filter((r) => r.code === code).reverse().sort((a, b) => (b.cover ? 1 : 0) - (a.cover ? 1 : 0));
+function drawGallery(code, rows0) {
+  const rows = rows0.filter((r) => r.code === code).slice().reverse().sort((a, b) => (b.cover ? 1 : 0) - (a.cover ? 1 : 0));
   $('pCount').textContent = rows.length ? `${rows.length} photo${rows.length > 1 ? 's' : ''}` : 'No photos yet. Be the first.';
   $('gallery').innerHTML = '';
   rows.forEach((r, n) => {
@@ -559,12 +560,21 @@ async function gallery(code) {
     f.append(i, c); $('gallery').append(f);
   });
 }
+// Show what we already have straight away; only go to the network if the list is old.
+async function gallery(code) {
+  const tok = ++gTok;
+  drawGallery(code, cache.concat(await queuedRows()));
+  if (tok !== gTok || Date.now() - lastFetch < 15000) return;
+  const rows = await all();
+  if (tok === gTok) drawGallery(code, rows);
+}
 let cur = null;
 function openCountry(d) {
   const code = codeOf(d); if (!code) return;
   selected = d; cur = { code, name: d.properties.name }; openedAt = performance.now();
   $('pFlag').src = flagSrc(code); $('pName').textContent = cur.name;
   $('panel').classList.remove('hidden');
+  $('gallery').textContent = ''; $('pCount').textContent = '';
   gallery(code); updateWishBtn();
   const c = centre(d.geometry);
   ctl.autoRotate = false;
@@ -792,7 +802,7 @@ const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/
 function updateBioBtn() {
   const b = $('bioBtn'); if (!b) return;
   b.classList.toggle('hidden', !(adminKey && bioAvail));
-  b.textContent = ls.get('wfBio') ? 'Turn off fingerprint / Face ID lock' : 'Use fingerprint / Face ID';
+  b.textContent = ls.get('wfBio') ? 'Turn off fingerprint / Face ID login' : 'Log in with fingerprint / Face ID';
 }
 async function enableBio() {
   try {
@@ -802,34 +812,41 @@ async function enableBio() {
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
       timeout: 60000, attestation: 'none' } });
-    ls.set('wfBio', b64u(cred.rawId)); toast('Fingerprint / Face ID lock is on.');
-  } catch (e) { toast('Couldn’t turn on the lock. Try again.'); }
+    ls.set('wfBio', b64u(cred.rawId)); toast('Fingerprint / Face ID login is on.');
+  } catch (e) { toast('Couldn’t turn on fingerprint login. Try again.'); }
   updateBioBtn();
 }
-function offerBio() { if (bioAvail && !ls.get('wfBio') && confirm('Use your fingerprint or Face ID to open WorldFrames next time?')) enableBio(); }
-$('bioBtn').onclick = () => { if (ls.get('wfBio')) { ls.del('wfBio'); toast('Fingerprint / Face ID lock turned off.'); updateBioBtn(); } else enableBio(); };
+function offerBio() { if (bioAvail && !ls.get('wfBio') && confirm('Use your fingerprint or Face ID to log in next time, instead of typing your key?')) enableBio(); }
+$('bioBtn').onclick = () => { if (ls.get('wfBio')) { ls.del('wfBio'); toast('Fingerprint / Face ID login turned off.'); updateBioBtn(); } else enableBio(); };
 function showLock() { $('lock').classList.remove('hidden'); }
 function hideLock() { $('lock').classList.add('hidden'); locked = false; if (lockResolve) { lockResolve(); lockResolve = null; } }
+async function afterLogin() { if (texReady) { refresh(); flushQueue(); if (cur && !$('panel').classList.contains('hidden')) gallery(cur.code); } }
 async function tryBio(auto) {
   const id = ls.get('wfBio'); if (!id) return hideLock();
   $('lockMsg').textContent = 'Waiting for your fingerprint or Face ID…';
   try {
     await navigator.credentials.get({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: unb64u(id) }], userVerification: 'required', timeout: 60000 } });
-    hideLock();
-  } catch (e) { $('lockMsg').textContent = auto ? 'Tap Unlock to open with your fingerprint or Face ID.' : 'Couldn’t verify. Tap Unlock to try again.'; }
+  } catch (e) { $('lockMsg').textContent = auto ? 'Tap the button to log in with your fingerprint or Face ID.' : 'Couldn’t verify. Tap the button to try again.'; return; }
+  // verified: now actually log in with the key saved on this phone
+  const k = ls.get('wfAdmin') || '';
+  if (!k) { $('lockMsg').textContent = 'Enter your owner key once below to finish setting this up.'; return; }
+  let s = 0; try { s = await doLogin(k); } catch (e) { s = 0; }
+  if (s === 401) { ls.del('wfAdmin'); ls.del('wfBio'); $('lockMsg').textContent = 'The saved key no longer works. Log in with your owner key.'; return; }
+  if (s !== 200) { adminKey = k; adminUI(); }   // no signal: carry on, uploads will wait on the phone
+  hideLock(); afterLogin();
 }
 $('lockGo').onclick = () => tryBio(false);
 $('lockKeyGo').onclick = async () => {
   const key = $('lockKey').value.trim(); if (!key) return;
   $('lockMsg').textContent = 'Checking…';
   let s; try { s = await doLogin(key); } catch (e) { s = 0; }
-  if (s === 200) { $('lockKey').value = ''; hideLock(); } else $('lockMsg').textContent = s === 401 ? 'Wrong owner key.' : 'Couldn’t reach the server.';
+  if (s === 200) { $('lockKey').value = ''; hideLock(); afterLogin(); } else $('lockMsg').textContent = s === 401 ? 'Wrong owner key.' : 'Couldn’t reach the server.';
 };
 const waitUnlock = () => (locked ? new Promise((res) => { lockResolve = res; }) : Promise.resolve());
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) hiddenAt = Date.now();
-  else if (ls.get('wfBio') && hiddenAt && Date.now() - hiddenAt > 120000) { locked = true; showLock(); tryBio(true); }
+  else if (ls.get('wfBio') && hiddenAt && Date.now() - hiddenAt > 300000) { locked = true; adminKey = ''; cache = []; fetch('/api/login', { method: 'DELETE' }).catch(() => {}); adminUI(); showLock(); tryBio(true); }   // away for 5 minutes: logged out
 });
 
 function renderPeople(rows) {
@@ -1044,7 +1061,7 @@ if (matchMedia('(pointer:coarse)').matches) $('nativeBtn').classList.remove('hid
   el.addEventListener('pointerdown', (e) => { down = e.target === el; });
   el.addEventListener('click', (e) => { if (down && e.target === el) close(); down = false; });
 });
-if (locked) { showLock(); tryBio(true); } else refresh();
+if (locked) { fetch('/api/login', { method: 'DELETE' }).catch(() => {}); showLock(); tryBio(true); } else refresh();
 </script>
 </body>
 </html>
