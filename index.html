@@ -53,7 +53,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .flag{width:28px;height:19px;object-fit:cover;border-radius:2px;cursor:pointer;box-shadow:0 0 0 1px #0006;transition:transform .15s,opacity .2s}
 .flag:hover{transform:scale(1.5)}
 .flag.done{box-shadow:0 0 0 2px var(--gold),0 0 8px var(--gold)}
-.search{position:relative;flex:0 1 300px;min-width:150px}
+.search{position:relative;flex:0 1 300px;min-width:110px}
 .search input{width:100%;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;backdrop-filter:blur(8px)}
 .res{position:absolute;left:0;right:0;list-style:none;margin:6px 0 0;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(8px);max-height:min(46vh,340px);overflow-y:auto}
 .res li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:7px;cursor:pointer}
@@ -115,7 +115,8 @@ button{touch-action:manipulation}
 @media (max-width:700px){
   .qbar{display:flex;position:fixed;left:0;right:0;bottom:0;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--card);backdrop-filter:blur(10px);border-top:1px solid var(--line);z-index:4}
   .qbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;font-size:12px;min-height:52px;border-radius:12px}
-  .topbar{max-width:100%;right:0;flex-wrap:wrap;gap:8px;padding:12px 14px}
+  .topbar{flex-wrap:wrap;gap:8px;padding:12px 14px}
+  body.panel-open .topbar{right:0}
   .brand h1{font-size:22px}.brand p{max-width:none}
   .search{flex:1 1 100%}
   .menuBtn{display:none}
@@ -130,7 +131,9 @@ button{touch-action:manipulation}
 @keyframes slideUp{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.panel{animation:none}}
 #still{object-fit:contain!important}
-.topbar{position:fixed;top:env(safe-area-inset-top,0px);left:0;max-width:calc(100% - 400px);display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:16px 20px;z-index:4}
+.topbar{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;flex-wrap:nowrap;align-items:center;gap:12px 16px;padding:16px 20px;z-index:4;pointer-events:none}
+.topbar>*{pointer-events:auto}
+body.panel-open .topbar{right:400px}
 .brand{pointer-events:none;flex:none}
 .brand h1{margin:0;font-family:Georgia,serif;font-size:26px;line-height:1.1;white-space:nowrap}
 .brand p{margin:3px 0 0;color:var(--mut);font-size:13px;white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis}
@@ -587,7 +590,7 @@ function openCountry(d) {
   const code = codeOf(d); if (!code) return;
   selected = d; cur = { code, name: d.properties.name }; openedAt = performance.now();
   $('pFlag').src = flagSrc(code); $('pName').textContent = cur.name;
-  $('panel').classList.remove('hidden');
+  $('panel').classList.remove('hidden'); document.body.classList.add('panel-open');
   $('gallery').textContent = ''; $('pCount').textContent = '';
   gallery(code); updateWishBtn();
   const c = centre(d.geometry);
@@ -1012,7 +1015,10 @@ $('cropBtn').onclick = () => { asp = (asp + 1) % ASPECTS.length; $('cropBtn').te
 
 // ---- menu ----
 function closeMenu() { $('menu').classList.add('hidden'); $('menuBtn').setAttribute('aria-expanded', 'false'); }
-function toggleMenu() { const open = $('menu').classList.toggle('hidden') === false; $('menuBtn').setAttribute('aria-expanded', String(open)); }
+function toggleMenu() {
+  const open = $('menu').classList.toggle('hidden') === false, m = $('menu');
+  if (open && innerWidth > 700) { const left = $('menuBtn').getBoundingClientRect().right - 300 < 8; m.style.left = left ? '0' : 'auto'; m.style.right = left ? 'auto' : '0'; }
+  else if (open) { m.style.left = ''; m.style.right = ''; } $('menuBtn').setAttribute('aria-expanded', String(open)); }
 $('menuBtn').onclick = toggleMenu;
 $('bMore').onclick = toggleMenu;
 document.addEventListener('click', (e) => { if (!e.target.closest('.menuWrap, #bMore')) closeMenu(); });
@@ -1021,7 +1027,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 
 $('lb').onclick = () => $('lb').classList.add('hidden');
 addEventListener('keydown', (e) => { if (e.key === 'Escape') $('lb').classList.add('hidden'); });
-$('closePanel').onclick = () => { $('panel').classList.add('hidden'); selected = null; world.ringsData([]); };
+$('closePanel').onclick = () => { $('panel').classList.add('hidden'); document.body.classList.remove('panel-open'); selected = null; world.ringsData([]); };
 
 // ---- photos ----
 const shrink = (src, max = 720) => new Promise((res) => {
