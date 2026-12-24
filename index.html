@@ -29,8 +29,6 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);padding:10px 16px;color:var(--ink);background:transparent}
 button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .primary{background:var(--btn);color:var(--btnink);border-color:var(--btn);font-weight:700}
-.panel{position:fixed;top:0;right:0;width:min(380px,100%);height:100%;background:var(--card);backdrop-filter:blur(8px);border-left:1px solid var(--line);padding:calc(22px + env(safe-area-inset-top,0px)) 22px 22px;overflow-y:auto;z-index:3}
-.close{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:12px;padding:6px 10px;border:none}
 .who{display:flex;align-items:center;gap:12px;margin-top:8px}
 .big{width:56px;height:auto;border-radius:3px;box-shadow:0 0 0 1px #0004}
 .who h2{margin:0;font-family:Georgia,serif;font-size:24px}
@@ -66,7 +64,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .gallery figcaption b{color:var(--ink);font-weight:600}.gallery figcaption div{margin-top:2px}
 button{touch-action:manipulation}
 @media (max-width:700px){
-  .panel{width:100%;padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
   .panel button,.camBox button{min-height:46px}
   .camBox{padding:14px;max-height:94vh;overflow:auto}.camBox video,.camBox img{max-height:48vh}
   .row button{flex:1 1 42%}#snap{flex:1 1 100%;min-height:58px;font-size:18px}
@@ -111,29 +108,20 @@ button{touch-action:manipulation}
 .res2 li{display:flex;align-items:center;gap:10px;padding:10px;border-radius:8px;cursor:pointer}
 .res2 li img{width:26px;height:18px;object-fit:cover;border-radius:2px}
 .res2 li:hover{background:var(--btn);color:var(--btnink)}
-.grab{display:none}
 @media (max-width:700px){
   .qbar{display:flex;position:fixed;left:0;right:0;bottom:0;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));background:var(--card);backdrop-filter:blur(10px);border-top:1px solid var(--line);z-index:4}
   .qbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;font-size:12px;min-height:52px;border-radius:12px}
   .topbar{flex-wrap:wrap;gap:8px;padding:12px 14px}
-  body.panel-open .topbar{right:0}
   .brand h1{font-size:22px}.brand p{max-width:none}
   .search{flex:1 1 100%}
   .menuBtn{display:none}
   .menu{position:fixed;left:10px;right:10px;top:auto;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:auto;max-height:62vh}
   .qbar .ic{font-size:20px;line-height:1}
-  .panel{top:auto;bottom:calc(68px + env(safe-area-inset-bottom,0px));height:min(60vh,540px);width:100%;border-left:none;border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:14px 18px 18px;animation:slideUp .25s ease}
-  .grab{display:block;height:24px;margin:0 0 4px;touch-action:none}
-  .grab::after{content:"";display:block;width:44px;height:5px;border-radius:3px;background:var(--line);margin:9px auto}
-  .close{top:8px;right:10px}
   .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 }
-@keyframes slideUp{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
-@media (prefers-reduced-motion:reduce){.panel{animation:none}}
 #still{object-fit:contain!important}
 .topbar{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;display:flex;flex-wrap:nowrap;align-items:center;gap:12px 16px;padding:16px 20px;z-index:4;pointer-events:none}
 .topbar>*{pointer-events:auto}
-body.panel-open .topbar{right:400px}
 .brand{pointer-events:none;flex:none}
 .brand h1{margin:0;font-family:Georgia,serif;font-size:26px;line-height:1.1;white-space:nowrap}
 .brand p{margin:3px 0 0;color:var(--mut);font-size:13px;white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis}
@@ -146,6 +134,23 @@ body.panel-open .topbar{right:400px}
 .menu button:hover{background:var(--soft)}
 .menu button[aria-pressed=true]{color:var(--gold)}
 .menu button[aria-pressed=true]::after{content:"✓";font-weight:700}
+.pback{position:fixed;inset:0;background:rgba(3,10,18,.58);backdrop-filter:blur(2px);z-index:4}
+.panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100% - 24px));max-height:min(88vh,880px);overflow-y:auto;background:var(--bg);border:1px solid var(--line);border-radius:20px;z-index:4;box-shadow:0 24px 70px #000a;animation:modalIn .22s ease}
+@keyframes modalIn{from{opacity:0;transform:translate(-50%,-46%) scale(.97)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.scene,.scrim{position:absolute;left:0;right:0;top:0;height:310px;pointer-events:none}
+.scene svg{width:100%;height:100%;display:block}
+.scrim{background:linear-gradient(to bottom,rgba(0,0,0,.28),var(--bg) 97%)}
+.pbody{position:relative;padding:22px}
+.close{position:absolute;top:0;right:0;padding:6px 10px;border:none;color:#fff;font-size:18px;text-shadow:0 1px 6px #000}
+.who{margin-top:2px;padding-right:34px}.who h2{color:#fff;text-shadow:0 2px 14px #000b}
+#pCount{color:#eef3f8;text-shadow:0 1px 8px #000b}
+.greet{display:grid;gap:8px;margin:16px 0 6px}
+.gr{background:rgba(0,0,0,.36);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:10px 14px;color:#fff}
+.gr small{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.78;margin-bottom:6px}
+.gw{display:flex;flex-wrap:wrap;gap:6px 26px}.gw span{display:block;font-size:11px;opacity:.7}.gw b{font-size:22px;font-weight:600}
+body.panel-open .qbar{display:none}
+@media (max-width:700px){.panel{max-height:86vh}.scene,.scrim{height:270px}.gw b{font-size:20px}}
+@media (prefers-reduced-motion:reduce){.panel{animation:none}}
 .sheetBox{width:min(920px,100%);max-height:88vh;overflow:auto}
 .sheetBox h2{margin:0 0 12px;font-family:Georgia,serif}
 .crow{margin:12px 0}.crow b{display:flex;justify-content:space-between;font-weight:400;margin-bottom:4px}
@@ -258,11 +263,14 @@ body.panel-open .topbar{right:400px}
   <button id="bMore"><span class="ic">☰</span>More</button>
 </nav>
 
-<aside id="panel" class="panel hidden">
+<div id="pback" class="pback hidden"></div>
+<aside id="panel" class="panel hidden" role="dialog" aria-modal="true" aria-labelledby="pName">
+  <div class="scene" id="scene" aria-hidden="true"></div><div class="scrim"></div>
+  <div class="pbody">
   <button class="close" id="closePanel" aria-label="Close panel">✕</button>
-  <div class="grab" id="grab" aria-hidden="true"></div>
   <div class="who"><img id="pFlag" class="big" alt="" /><h2 id="pName"></h2></div>
   <p id="pCount" class="muted"></p>
+  <div id="greet" class="greet"></div>
   <button id="takeBtn" class="primary">Take a photo here</button>
   <button id="nativeBtn" class="ghost hidden">Use phone camera app</button>
   <input id="nativeCam" type="file" accept="image/*" capture="environment" class="hidden" />
@@ -278,6 +286,7 @@ body.panel-open .topbar{right:400px}
       <button id="adminGo" class="primary">Log in</button>
     </div>
     <p id="adminMsg" class="muted"></p>
+  </div>
   </div>
 </aside>
 
@@ -590,13 +599,13 @@ function openCountry(d) {
   const code = codeOf(d); if (!code) return;
   selected = d; cur = { code, name: d.properties.name }; openedAt = performance.now();
   $('pFlag').src = flagSrc(code); $('pName').textContent = cur.name;
-  $('panel').classList.remove('hidden'); document.body.classList.add('panel-open');
+  $('panel').classList.remove('hidden'); $('pback').classList.remove('hidden'); document.body.classList.add('panel-open'); $('panel').scrollTop = 0; renderScene(code); renderGreet(code);
   $('gallery').textContent = ''; $('pCount').textContent = '';
   gallery(code); updateWishBtn();
   const c = centre(d.geometry);
   ctl.autoRotate = false;
   world.ringsData([{ lat: c.lat, lng: c.lng }]);
-  world.pointOfView({ lat: c.lat - (innerWidth > 700 ? 0 : 14), lng: c.lng + (innerWidth > 700 ? 14 : 0), altitude: 1.6 }, 900);
+  world.pointOfView({ lat: c.lat, lng: c.lng, altitude: 1.6 }, 900);
 }
 // ---- country search ----
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -933,9 +942,6 @@ $('evBtn').onclick = () => {
 $('bSearch').onclick = () => { $('q').focus(); scrollTo(0, 0); };
 $('bAdd').onclick = () => { if (!cur || $('panel').classList.contains('hidden')) { toast('Tap a country on the globe first.'); return; } $('takeBtn').click(); };
 $('bRand').onclick = () => $('rndBtn').click();
-let gy = null;
-$('grab').addEventListener('pointerdown', (e) => { gy = e.clientY; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {} });
-$('grab').addEventListener('pointerup', (e) => { if (gy !== null && (e.clientY - gy > 40 || Math.abs(e.clientY - gy) < 6)) $('closePanel').click(); gy = null; });
 
 let sharedFiles = [];
 async function loadShared() {
@@ -1025,9 +1031,65 @@ document.addEventListener('click', (e) => { if (!e.target.closest('.menuWrap, #b
 $('menu').addEventListener('click', (e) => { if (e.target.closest('button')) closeMenu(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
 
+// ---- country card: themed scene + greetings ----
+const LANGS = {"ar":["Arabic","مرحبا","شكرًا"],"es":["Spanish","Hola","Gracias"],"fr":["French","Bonjour","Merci"],"pt":["Portuguese","Olá","Obrigado"],"de":["German","Hallo","Danke"],"it":["Italian","Ciao","Grazie"],"ru":["Russian","Привет","Спасибо"],"zh":["Chinese","你好","谢谢"],"ja":["Japanese","こんにちは","ありがとう"],"ko":["Korean","안녕하세요","감사합니다"],"hi":["Hindi","नमस्ते","धन्यवाद"],"bn":["Bengali","হ্যালো","ধন্যবাদ"],"ur":["Urdu","السلام علیکم","شکریہ"],"fa":["Persian","سلام","ممنون"],"tr":["Turkish","Merhaba","Teşekkürler"],"sw":["Swahili","Hujambo","Asante"],"am":["Amharic","ሰላም","አመሰግናለሁ"],"ti":["Tigrinya","ሰላም","የቐንየለይ"],"so":["Somali","Salaan","Mahadsanid"],"ha":["Hausa","Sannu","Na gode"],"yo":["Yoruba","Bawo","Ẹ ṣé"],"zu":["Zulu","Sawubona","Ngiyabonga"],"af":["Afrikaans","Hallo","Dankie"],"nl":["Dutch","Hallo","Dank je"],"el":["Greek","Γεια σου","Ευχαριστώ"],"pl":["Polish","Cześć","Dziękuję"],"cs":["Czech","Ahoj","Děkuji"],"sk":["Slovak","Ahoj","Ďakujem"],"hu":["Hungarian","Szia","Köszönöm"],"ro":["Romanian","Salut","Mulțumesc"],"bg":["Bulgarian","Здравей","Благодаря"],"sr":["Serbian","Здраво","Хвала"],"hr":["Croatian","Bok","Hvala"],"bs":["Bosnian","Zdravo","Hvala"],"sl":["Slovene","Živjo","Hvala"],"mk":["Macedonian","Здраво","Благодарам"],"sq":["Albanian","Përshëndetje","Faleminderit"],"uk":["Ukrainian","Привіт","Дякую"],"be":["Belarusian","Прывітанне","Дзякуй"],"lt":["Lithuanian","Labas","Ačiū"],"lv":["Latvian","Sveiki","Paldies"],"et":["Estonian","Tere","Aitäh"],"fi":["Finnish","Hei","Kiitos"],"sv":["Swedish","Hej","Tack"],"no":["Norwegian","Hei","Takk"],"da":["Danish","Hej","Tak"],"is":["Icelandic","Halló","Takk"],"he":["Hebrew","שלום","תודה"],"hy":["Armenian","Բարեւ","Շնորհակալություն"],"ka":["Georgian","გამარჯობა","მადლობა"],"az":["Azerbaijani","Salam","Təşəkkür edirəm"],"kk":["Kazakh","Сәлем","Рақмет"],"uz":["Uzbek","Salom","Rahmat"],"ky":["Kyrgyz","Салам","Рахмат"],"tg":["Tajik","Салом","Раҳмат"],"tk":["Turkmen","Salam","Sag bol"],"mn":["Mongolian","Сайн уу","Баярлалаа"],"th":["Thai","สวัสดี","ขอบคุณ"],"vi":["Vietnamese","Xin chào","Cảm ơn"],"km":["Khmer","សួស្តី","អរគុណ"],"lo":["Lao","ສະບາຍດີ","ຂອບໃຈ"],"my":["Burmese","မင်္ဂလာပါ","ကျေးဇူးတင်ပါတယ်"],"ms":["Malay","Halo","Terima kasih"],"id":["Indonesian","Halo","Terima kasih"],"fil":["Filipino","Kumusta","Salamat"],"tet":["Tetum","Olá","Obrigadu"],"si":["Sinhala","ආයුබෝවන්","ස්තූතියි"],"ne":["Nepali","नमस्ते","धन्यवाद"],"dz":["Dzongkha","Kuzuzangpo la","Kadrin chhe"],"dv":["Dhivehi","އައްސަލާމް ޢަލައިކުމް","ޝުކުރިއްޔާ"],"ps":["Pashto","سلام","مننه"],"mi":["Māori","Kia ora","Ngā mihi"],"sm":["Samoan","Talofa","Fa’afetai"],"to":["Tongan","Mālō e lelei","Mālō ʻaupito"],"fj":["Fijian","Bula","Vinaka"],"rw":["Kinyarwanda","Muraho","Murakoze"],"rn":["Kirundi","Amahoro","Murakoze"],"mg":["Malagasy","Salama","Misaotra"],"sn":["Shona","Mhoro","Ndatenda"],"tn":["Tswana","Dumela","Ke a leboga"],"st":["Sesotho","Lumela","Kea leboha"],"ny":["Chichewa","Moni","Zikomo"],"wo":["Wolof","Nanga def","Jërëjëf"],"ln":["Lingala","Mbote","Matondi"],"sg":["Sango","Balao","Mbarsi"],"ht":["Haitian Creole","Bonjou","Mèsi"],"cr":["Creole","Bonzour","Mersi"],"gn":["Guarani","Mba’éichapa","Aguyje"],"qu":["Quechua","Allillanchu","Sulpayki"],"mt":["Maltese","Bonġu","Grazzi"],"ca":["Catalan","Hola","Gràcies"],"kl":["Greenlandic","Aluu","Qujanaq"],"tpi":["Tok Pisin","Halo","Tenkyu"],"bi":["Bislama","Halo","Tangkyu"],"en":["English","Hello","Thank you"]};
+const LANGC = {"ar":"dz bh dj eg eh iq jo kw lb ly mr ma om ps qa sa sd sy tn ae ye km er so td il","es":"ar bo cl co cr cu do ec sv gq gt hn mx ni pa py pe es uy ve pr eh bz","fr":"fr be ch lu mc ca bf bi cm cf td cg cd ci dj ga gn ht ml ne sn tg bj mg km sc mu vu rw nc tf","pt":"pt br ao mz gw cv st tl gq","de":"de at ch li lu be","it":"it sm va ch","ru":"ru by kz kg","zh":"cn tw sg","ja":"jp","ko":"kr kp","hi":"in","bn":"bd","ur":"pk","fa":"ir af","tr":"tr cy","sw":"ke tz ug cd","am":"et","ti":"er","so":"so","ha":"ng ne","yo":"ng","zu":"za sz","af":"za na","nl":"nl be sr","el":"gr cy","pl":"pl","cs":"cz","sk":"sk","hu":"hu","ro":"ro md","bg":"bg","sr":"rs me","hr":"hr","bs":"ba","sl":"si","mk":"mk","sq":"al xk","uk":"ua","be":"by","lt":"lt","lv":"lv","et":"ee","fi":"fi","sv":"se","no":"no","da":"dk","is":"is","he":"il","hy":"am","ka":"ge","az":"az","kk":"kz","uz":"uz","ky":"kg","tg":"tj","tk":"tm","mn":"mn","th":"th","vi":"vn","km":"kh","lo":"la","my":"mm","ms":"my bn sg","id":"id","fil":"ph","tet":"tl","si":"lk","ne":"np","dz":"bt","dv":"mv","ps":"af","mi":"nz","sm":"ws","to":"to","fj":"fj","rw":"rw","rn":"bi","mg":"mg","sn":"zw","tn":"bw","st":"ls","ny":"mw","wo":"sn","ln":"cd cg","sg":"cf","ht":"ht","cr":"sc mu","gn":"py","qu":"pe bo","mt":"mt","ca":"ad","kl":"gl","tpi":"pg","bi":"vu","en":"us gb ie au nz ca ag bs bb bz gy jm tt lr sl gh ng ke ug zm zw ls sz na bw mw gm ss sg in pk ph pg fj sb ki tv nr mh pw fm vu za cm mt lc dm gd kn vc fk tz rw sd to mu sc pr"};
+const CL = {}; Object.keys(LANGS).forEach((k) => LANGC[k].split(' ').forEach((c) => { (CL[c] = CL[c] || []).push(k); }));
+const SK = {"pyramids":"eg mx gt bz hn sv","desert":"dz ly sd mr eh tn ma iq sy jo sa ye om qa kw bh ne td ml dj er il ps lb tm","skyline":"us ae sg","domes":"in pk bd af ir ru ua by tr az ge am kz uz tj kg gr cy rs bg ro","pagoda":"cn jp kr kp tw vn th kh la mm","mountains":"ch at np bt pe bo cl ar ec mn li ad sm ca","ice":"is gl aq no fi se fk","ocean":"au nz","tropics":"id ph my pg bn tl cv st sc mu mv km mg bs cu jm ht do pr tt bb lc vc gd dm ag kn fj sb vu ws to tv nr ki mh fm pw gy sr br co ve pa cr ni"};
+const KIND = {}; Object.keys(SK).forEach((k) => SK[k].split(' ').forEach((c) => { KIND[c] = k; }));
+const kindOf = (c) => KIND[c] || ({ AF: 'savanna', EU: 'spires', NA: 'tropics', SA: 'tropics', OC: 'ocean', AN: 'ice', AS: 'mountains' })[CONT[c]] || 'mountains';
+function rgb2hsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0;
+  if (mx !== mn) { const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = (mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60; }
+  return [h, s, l];
+}
+function palette(code) {
+  let h = 215, s = 0.45; const im = flagImgs[code];
+  if (im) { try {
+    const c = document.createElement('canvas'); c.width = c.height = 3; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 3, 3);
+    const d = x.getImageData(0, 0, 3, 3).data; let best = -1;
+    for (let i = 0; i < 36; i += 4) { const [hh, ss, ll] = rgb2hsl(d[i], d[i + 1], d[i + 2]), sc = ss * (1 - Math.abs(ll - 0.5) * 1.6); if (sc > best) { best = sc; h = hh; s = Math.min(0.85, Math.max(0.35, ss)); } }
+  } catch (e) {} }
+  const L = (l, k = 1) => `hsl(${Math.round(h)} ${Math.round(s * k * 100)}% ${Math.round(l * 100)}%)`;
+  return { top: L(0.16), bot: L(0.52, 0.9), g1: L(0.22), g2: L(0.13), fg: L(0.08) };
+}
+const sun = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r * 1.9}" fill="#ffe9bf" opacity=".16"/><circle cx="${x}" cy="${y}" r="${r}" fill="#ffe2a8" opacity=".92"/>`;
+const shade = '<g fill="#000" opacity=".25">';
+const SCENES = {
+  pyramids: (p) => `${sun(300, 78, 28)}<path d="M0 188Q90 162 200 184T400 172V240H0Z" fill="${p.g1}"/><path d="M92 190L150 98L208 190Z" fill="${p.fg}"/><path d="M168 190L238 118L308 190Z" fill="${p.fg}"/><path d="M30 190L72 142L114 190Z" fill="${p.fg}"/>${shade}<path d="M150 98L208 190H178Z"/><path d="M238 118L308 190H266Z"/><path d="M72 142L114 190H92Z"/></g><path d="M0 214Q120 188 240 210T400 202V240H0Z" fill="${p.g2}"/>`,
+  desert: (p) => `${sun(120, 92, 30)}<path d="M0 170Q80 130 170 165T400 150V240H0Z" fill="${p.g1}"/><path d="M0 200Q110 165 230 196T400 184V240H0Z" fill="${p.g2}"/><path d="M0 226Q130 206 260 224T400 220V240H0Z" fill="${p.fg}"/>`,
+  savanna: (p) => `<circle cx="285" cy="150" r="50" fill="#ffd08a" opacity=".85"/><path d="M0 176Q120 166 250 176T400 172V240H0Z" fill="${p.g1}"/><rect y="192" width="400" height="48" fill="${p.g2}"/><g stroke="${p.fg}" stroke-width="5" fill="none" stroke-linecap="round"><path d="M110 204Q116 160 108 128M108 152Q90 142 80 126M112 150Q130 138 142 126"/><path d="M322 206Q326 178 320 160M320 176Q308 170 300 160"/></g><g fill="${p.fg}"><ellipse cx="110" cy="118" rx="64" ry="14"/><ellipse cx="78" cy="125" rx="32" ry="8"/><ellipse cx="320" cy="156" rx="38" ry="9"/></g>`,
+  tropics: (p) => `${sun(78, 74, 24)}<rect y="168" width="400" height="72" fill="${p.g2}"/><path d="M0 184Q50 176 100 184T200 184T300 184T400 184" stroke="#fff" opacity=".18" stroke-width="2" fill="none"/><path d="M110 200Q210 148 310 200Z" fill="${p.g1}"/><g stroke="${p.fg}" stroke-width="5" fill="none" stroke-linecap="round"><path d="M205 182Q214 142 200 112M262 190Q268 160 258 138"/><path d="M200 112Q170 96 148 114M200 112Q180 90 158 88M200 112Q216 88 246 94M200 112Q232 104 252 128M258 138Q238 124 224 134M258 138Q272 120 292 126"/></g>`,
+  mountains: (p) => `<path d="M0 205L70 96L118 160L176 70L258 190L312 112L400 205V240H0Z" fill="${p.g1}"/><g fill="#fff" opacity=".85"><path d="M70 96L84 120L74 114L68 124L60 114L56 120Z"/><path d="M176 70L194 102L184 96L176 110L166 96L158 102Z"/><path d="M312 112L324 132L316 128L312 136L304 128L298 132Z"/></g><path d="M0 222Q100 182 210 216T400 206V240H0Z" fill="${p.g2}"/><g fill="${p.fg}"><path d="M40 226L50 196L60 226Z"/><path d="M62 228L74 190L86 228Z"/><path d="M330 226L340 198L350 226Z"/><path d="M352 228L364 192L376 228Z"/></g>`,
+  skyline: (p) => `<defs><pattern id="win" width="9" height="12" patternUnits="userSpaceOnUse"><rect x="2" y="3" width="4" height="5" fill="#ffd27a" opacity=".55"/></pattern></defs>${[[20, 70, 38], [62, 110, 30], [96, 60, 44], [144, 140, 32], [180, 88, 40], [224, 112, 30], [258, 100, 46], [308, 72, 36], [348, 118, 40]].map(([x, h, w]) => `<rect x="${x}" y="${210 - h}" width="${w}" height="${h + 30}" fill="${p.fg}"/><rect x="${x}" y="${210 - h}" width="${w}" height="${h}" fill="url(#win)"/>`).join('')}<path d="M160 70V50" stroke="${p.fg}" stroke-width="3"/><rect y="208" width="400" height="32" fill="${p.g2}"/>`,
+  spires: (p) => `<path d="M0 206H400V240H0Z" fill="${p.g2}"/><g fill="${p.fg}"><path d="M40 210V132L56 92L72 132V210Z"/><path d="M96 210V110L112 60L128 110V210Z"/><rect x="132" y="130" width="70" height="80"/><path d="M132 130L167 100L202 130Z"/><rect x="250" y="112" width="26" height="98"/><path d="M246 112L263 72L280 112Z"/><path d="M300 210V140L320 104L340 140V210Z"/><path d="M350 210V158L366 126L382 158V210Z"/></g><circle cx="263" cy="130" r="7" fill="#ffd27a" opacity=".8"/>`,
+  domes: (p) => `${sun(320, 70, 22)}<g fill="${p.fg}"><path d="M140 206V136Q200 30 260 136V206Z"/><path d="M200 50V28M194 34H206" stroke="${p.fg}" stroke-width="3"/><rect x="92" y="96" width="12" height="112"/><circle cx="98" cy="92" r="9"/><rect x="296" y="96" width="12" height="112"/><circle cx="302" cy="92" r="9"/><path d="M110 206V166Q124 140 138 166V206Z"/><path d="M262 206V166Q276 140 290 166V206Z"/></g><rect y="206" width="400" height="34" fill="${p.g2}"/>`,
+  pagoda: (p) => `${sun(318, 78, 24)}<path d="M0 190L80 120L150 180L230 110L320 185L400 140V240H0Z" fill="${p.g1}"/><g fill="${p.fg}"><path d="M130 118Q200 94 270 118L258 130H142Z"/><rect x="152" y="130" width="96" height="20"/><path d="M118 160Q200 134 282 160L268 172H132Z"/><rect x="146" y="172" width="108" height="22"/><path d="M106 204Q200 174 294 204L278 216H122Z"/><rect x="198" y="64" width="4" height="40"/></g><rect y="214" width="400" height="26" fill="${p.g2}"/>`,
+  ice: (p) => `<path d="M0 92Q100 40 200 80T400 58V120Q300 98 200 132T0 122Z" fill="#7dffb2" opacity=".26"/><path d="M0 120Q110 74 220 112T400 96V150Q300 128 200 156T0 150Z" fill="#6fe3ff" opacity=".18"/><path d="M0 212L90 134L150 184L240 112L330 194L400 152V240H0Z" fill="#dbeaf5" opacity=".92"/><path d="M0 226Q120 200 240 224T400 214V240H0Z" fill="#f3f9fd"/>`,
+  ocean: (p) => `${sun(300, 120, 34)}<rect y="150" width="400" height="90" fill="${p.g2}"/><path d="M0 170Q50 160 100 170T200 170T300 170T400 170V240H0Z" fill="${p.g1}" opacity=".7"/><path d="M180 192L220 116V192Z" fill="#fff" opacity=".9"/><path d="M226 192L258 140V192Z" fill="#fff" opacity=".78"/><path d="M168 194H270L258 207H180Z" fill="${p.fg}"/><path d="M0 214Q60 204 120 214T240 214T360 214T400 212V240H0Z" fill="${p.fg}" opacity=".6"/>`,
+};
+const STARS = '<g fill="#fff" opacity=".55">' + [[30, 24], [88, 52], [150, 18], [210, 40], [270, 16], [340, 46], [380, 20], [60, 86], [320, 90]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.4"/>`).join('') + '</g>';
+function sceneSvg(code) {
+  const p = palette(code), k = kindOf(code);
+  return `<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${p.top}"/><stop offset="1" stop-color="${p.bot}"/></linearGradient></defs><rect width="400" height="240" fill="url(#sk)"/>${STARS}${(SCENES[k] || SCENES.mountains)(p)}</svg>`;
+}
+function renderScene(code) { $('scene').innerHTML = sceneSvg(code); }
+function renderGreet(code) {
+  const g = $('greet'); g.textContent = '';
+  (CL[code] || ['en']).slice(0, 3).forEach((k) => {
+    const [name, hi, ty] = LANGS[k], box = document.createElement('div'), cap = document.createElement('small'), row = document.createElement('div');
+    box.className = 'gr'; cap.textContent = name; row.className = 'gw';
+    [['Hello', hi], ['Thank you', ty]].forEach(([lab, w]) => { const c = document.createElement('div'), s = document.createElement('span'), b = document.createElement('b'); s.textContent = lab; b.textContent = w; b.dir = 'auto'; c.append(s, b); row.append(c); });
+    box.append(cap, row); g.append(box);
+  });
+}
+$('pback').onclick = () => $('closePanel').click();
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('panel').classList.contains('hidden') && !document.querySelector('.cam:not(.hidden), .lb:not(.hidden), .lock:not(.hidden)')) $('closePanel').click(); });
+
 $('lb').onclick = () => $('lb').classList.add('hidden');
 addEventListener('keydown', (e) => { if (e.key === 'Escape') $('lb').classList.add('hidden'); });
-$('closePanel').onclick = () => { $('panel').classList.add('hidden'); document.body.classList.remove('panel-open'); selected = null; world.ringsData([]); };
+$('closePanel').onclick = () => { $('panel').classList.add('hidden'); $('pback').classList.add('hidden'); document.body.classList.remove('panel-open'); selected = null; world.ringsData([]); };
 
 // ---- photos ----
 const shrink = (src, max = 720) => new Promise((res) => {
