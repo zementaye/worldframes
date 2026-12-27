@@ -273,6 +273,7 @@ body.panel-open .qbar{display:none}
   <p id="pCount" class="muted"></p>
   <div id="greet" class="greet"></div>
   <button id="takeBtn" class="primary">Take a photo here</button>
+  <button id="tripBtn" class="ghost">🧳 Travel checklist</button>
   <button id="nativeBtn" class="ghost hidden">Use phone camera app</button>
   <input id="nativeCam" type="file" accept="image/*" capture="environment" class="hidden" />
   <button id="pickBtn" class="ghost">Add a photo from your device</button>
@@ -544,7 +545,7 @@ let adminKey = '';
 adminKey = ls.get('wfBio') ? '' : (ls.get('wfAdmin') || '');   // with fingerprint login on, you start logged out
 function adminUI() { $('adminBtn').textContent = adminKey ? 'Log out' : 'Owner login'; if (adminKey) $('adminBox').classList.add('hidden'); updateBioBtn(); }
 $('adminBtn').onclick = () => {
-  if (adminKey) { adminKey = ''; try { localStorage.removeItem('wfAdmin'); } catch (e) {} adminUI(); $('adminMsg').textContent = ''; fetch('/api/login', { method: 'DELETE' }).catch(() => {}); if (window.caches) caches.delete('wf-photos-v1'); ls.del('wfBio'); cache = []; try { localStorage.removeItem('wfRows'); } catch (e) {} refresh(); if (cur) gallery(cur.code); }
+  if (adminKey) { adminKey = ''; try { localStorage.removeItem('wfAdmin'); } catch (e) {} adminUI(); $('adminMsg').textContent = ''; fetch('/api/login', { method: 'DELETE' }).catch(() => {}); if (window.caches) caches.delete('wf-photos-v1'); ls.del('wfBio'); cache = []; try { localStorage.removeItem('wfRows'); } catch (e) {} ls.del('wfTrip'); ls.del('wfTripQ'); refresh(); if (cur) gallery(cur.code); }
   else $('adminBox').classList.toggle('hidden');
 };
 $('adminGo').onclick = async () => {
@@ -1156,5 +1157,7 @@ if (matchMedia('(pointer:coarse)').matches) $('nativeBtn').classList.remove('hid
 });
 if (locked) { fetch('/api/login', { method: 'DELETE' }).catch(() => {}); showLock(); tryBio(true); } else refresh();
 </script>
+<script src="/travel-data.js"></script>
+<script src="/travel.js"></script>
 </body>
 </html>

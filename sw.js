@@ -1,6 +1,6 @@
 // Lets the app install and open offline. The page is always fetched fresh when online;
 // pinned scripts and your photo thumbnails are cached on the device.
-const CACHE = 'wf-shell-v4', PHOTOS = 'wf-photos-v1', SHARE = 'wf-share';
+const CACHE = 'wf-shell-v5', PHOTOS = 'wf-photos-v1', SHARE = 'wf-share';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== PHOTOS && k !== SHARE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
@@ -37,6 +37,10 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (u.pathname.startsWith('/api/')) return;
+  if (u.pathname.startsWith('/travel')) {      // checklist code must also work offline
+    e.respondWith(caches.open(CACHE).then((c) => fetch(r).then((res) => { if (res.ok) c.put(r, res.clone()); return res; }).catch(() => c.match(r))));
+    return;
+  }
   e.respondWith(
     fetch(r).then((res) => {
       if (r.mode === 'navigate') { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('/', copy)); }
