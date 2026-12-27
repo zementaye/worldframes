@@ -20,6 +20,13 @@ export default async function handler(req, res) {
     if (!/^[a-z]{2}$/.test(code) || !text) return res.status(400).send('Invalid task');
 
     if (req.method === 'POST') {
+      const from = clean(src.from, 160);
+      if (from && from !== text) {          // an edited task: rename it in place
+        await sql`
+          update tasks set text = ${text} where country_code = ${code} and city = ${city} and text = ${from}
+          and not exists (select 1 from tasks where country_code = ${code} and city = ${city} and text = ${text})`;
+        await sql`delete from tasks where country_code = ${code} and city = ${city} and text = ${from}`;
+      }
       await sql`
         insert into tasks (country_code, city, text, suggested, done)
         values (${code}, ${city}, ${text}, ${src.suggested === true}, ${src.done === true})

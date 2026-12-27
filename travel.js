@@ -41,7 +41,7 @@
   const GENERIC = ['E|Try the national dish', 'D|Try a local drink', 'S|Visit the main museum', 'S|See the best-known landmark', 'X|Walk through a local market', 'X|Learn hello and thank you', 'X|Take a photo with someone from here'];
   const read = (k) => { try { return JSON.parse(ls.get(k) || '[]'); } catch (e) { return []; } };
   const id = (r) => r.code + '|' + r.city + '|' + r.text;
-  let rows = read('wfTrip'), queue = read('wfTripQ'), country = null, city = '', sending = false;
+  let rows = read('wfTrip'), queue = read('wfTripQ'), country = null, city = '', sending = false, editing = null, draft = '';
 
   const keep = () => { ls.set('wfTrip', JSON.stringify(rows)); ls.set('wfTripQ', JSON.stringify(queue)); };
   const call = (op) => {
@@ -85,9 +85,35 @@
     s.textContent = label; l.append(c, s); d.append(l);
     if (removable) {
       const x = document.createElement('button'); x.textContent = '✕'; x.setAttribute('aria-label', 'Remove ' + row.text);
-      x.onclick = () => change(row, true); d.append(x);
+      x.onclick = () => change(row, true);
+      const e = document.createElement('button'); e.textContent = '✎'; e.setAttribute('aria-label', 'Edit ' + row.text);
+      e.onclick = () => { editing = id(row); draft = row.text; render(); $('tEdit').focus(); };
+      d.append(e, x);
     }
     return d;
+  }
+  function editLine(row) {
+    const d = document.createElement('div'); d.className = 'tRow tAdd';
+    const i = document.createElement('input'), ok = document.createElement('button'), no = document.createElement('button');
+    i.type = 'text'; i.id = 'tEdit'; i.maxLength = 160; i.value = draft; i.setAttribute('aria-label', 'Edit task');
+    i.oninput = () => (draft = i.value);
+    ok.textContent = 'Save'; no.textContent = 'Cancel';
+    const stop = () => { editing = null; render(); };
+    const save = () => rename(row, i.value.trim());
+    ok.onclick = save; no.onclick = stop;
+    i.onkeydown = (e) => { if (e.key === 'Enter') save(); else if (e.key === 'Escape') { e.stopPropagation(); stop(); } };
+    d.append(i, ok, no);
+    return d;
+  }
+  // the old text travels along, so the task keeps its tick and its place in the list
+  function rename(row, text) {
+    if (!text || text === row.text) { editing = null; return render(); }
+    if (!adminKey) { $('tMsg').textContent = 'Log in with your owner key to save your checklist.'; return; }
+    const next = { ...row, text }, i = rows.findIndex((r) => id(r) === id(row));
+    if (rows.some((r) => id(r) === id(next))) { $('tMsg').textContent = 'That task is already on your list.'; return; }
+    if (i >= 0) rows[i] = next; else rows.push(next);
+    queue.push({ ...next, from: row.text });
+    editing = null; keep(); render(); flush().then(status);
   }
   function render() {
     if (!country) return;
@@ -96,7 +122,7 @@
     const where = (r) => (!city && r.city ? ` (${r.city})` : '');
     const mine = here.filter((r) => !r.suggested);
     $('tMine').textContent = '';
-    mine.forEach((r) => $('tMine').append(line(r, r.text + where(r), true)));
+    mine.forEach((r) => $('tMine').append(id(r) === editing ? editLine(r) : line(r, r.text + where(r), true)));
     if (!mine.length) $('tMine').innerHTML = '<p class="muted">Nothing added yet.</p>';
 
     // the chosen city's ideas come first, then the whole-country ones
@@ -132,7 +158,7 @@
   }
   function open() {
     if (!cur) return;
-    country = { ...cur }; city = ls.get('wfCity-' + country.code) || '';
+    editing = null; country = { ...cur }; city = ls.get('wfCity-' + country.code) || '';
     $('tTitle').textContent = '🧳 ' + country.name;
     fillCities(); if ($('tCity').value !== city) city = $('tCity').value = '';
     status(); render(); box.classList.remove('hidden'); load();

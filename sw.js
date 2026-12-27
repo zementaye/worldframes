@@ -1,6 +1,6 @@
 // Lets the app install and open offline. The page is always fetched fresh when online;
 // pinned scripts and your photo thumbnails are cached on the device.
-const CACHE = 'wf-shell-v6', PHOTOS = 'wf-photos-v1', SHARE = 'wf-share';
+const CACHE = 'wf-shell-v7', PHOTOS = 'wf-photos-v1', SHARE = 'wf-share';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== PHOTOS && k !== SHARE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
