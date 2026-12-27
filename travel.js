@@ -29,8 +29,9 @@
     <h3>My tasks</h3>
     <div class="tAdd"><input id="tNew" type="text" maxlength="160" placeholder="Add something to do…" aria-label="New task"><button id="tAddBtn" class="primary">Add</button></div>
     <div id="tMine"></div>
-    <h3>Suggestions</h3>
+    <h3>Try something new</h3>
     <div id="tSug"></div>
+    <details id="tOld" class="more"><summary>The well-known ones</summary><div id="tKnown"></div></details>
     <p class="muted"><a id="tGuide" target="_blank" rel="noopener">Read the free travel guide</a></p>
     <div class="row"><button id="tClose">Close</button></div>
   </div>`;
@@ -99,14 +100,19 @@
     if (!mine.length) $('tMine').innerHTML = '<p class="muted">Nothing added yet.</p>';
 
     // the chosen city's ideas come first, then the whole-country ones
-    const list = (data.C[city] || []).map((s) => [city, s]).concat(data.T.map((s) => ['', s]));
-    const items = list.map(([c, s]) => {
+    const build = (byCity, national) => (byCity || []).map((s) => [city, s]).concat((national || []).map((s) => ['', s])).map(([c, s]) => {
       const text = s.slice(2);
       const saved = here.find((r) => r.suggested && r.city === c && r.text === text);
       return { row: saved || { code: country.code, city: c, text, suggested: true, done: false }, tag: s[0] };
     });
-    $('tSug').textContent = '';
-    items.forEach(({ row, tag }) => $('tSug').append(line(row, `${TAGS[tag]} ${row.text}`)));
+    const known = build(city && data.C[city], data.T);
+    // countries without their own "new" list keep showing the general ideas up front
+    const fresh = data.N ? build(city && data.N[city], data.N['']) : [];
+    const put = (el, list) => { el.textContent = ''; list.forEach(({ row, tag }) => el.append(line(row, `${TAGS[tag]} ${row.text}`))); };
+    put($('tSug'), data.N ? fresh : known);
+    put($('tKnown'), data.N ? known : []);
+    $('tOld').classList.toggle('hidden', !data.N);
+    const items = fresh.concat(known);
 
     const all = mine.concat(items.map((i) => i.row)), done = all.filter((r) => r.done).length;
     $('tCount').textContent = `${done} of ${all.length} done`;
