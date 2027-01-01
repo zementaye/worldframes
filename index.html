@@ -32,8 +32,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .who{display:flex;align-items:center;gap:12px;margin-top:8px}
 .big{width:56px;height:auto;border-radius:3px;box-shadow:0 0 0 1px #0004}
 .who h2{margin:0;font-family:Georgia,serif;font-size:24px}
-.panel .primary{width:100%;margin:12px 0 8px}
-.panel .ghost{width:100%;margin-bottom:16px}
+.panel #takeBtn{width:100%;margin:12px 0 8px}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:16px}
+.acts button[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
 .gallery{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .gallery figure{position:relative;margin:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .gallery img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}
@@ -42,8 +43,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .gallery img{cursor:zoom-in}
 .lb{position:fixed;inset:0;background:#000d;display:grid;place-items:center;z-index:6;padding:16px;cursor:zoom-out}
 .lb img{max-width:100%;max-height:92vh;border-radius:10px}
-.del,.edt{position:absolute;top:6px;right:6px;width:30px;height:30px;padding:0;border-radius:50%;background:#000b;color:#fff;border:1px solid #fff6;line-height:1}
-.edt{right:42px}
+.del,.edt{position:absolute;top:6px;left:6px;width:34px;height:34px;padding:0;border-radius:50%;background:#000b;color:#fff;border:1px solid #fff6;line-height:1}
+.edt{left:46px}
 .admin{margin-top:24px;padding-top:12px;border-top:1px solid var(--line)}
 .linkbtn{border:none;padding:4px 0;color:var(--mut);text-decoration:underline;font-size:13px}
 .admin input{width:100%;margin:8px 0;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit}
@@ -65,7 +66,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 button{touch-action:manipulation}
 @media (max-width:700px){
   .panel button,.camBox button{min-height:46px}
-  .camBox{padding:14px;max-height:94vh;overflow:auto}.camBox video,.camBox img{max-height:48vh}
+  .camBox video,#still,#shImg{max-height:48vh}
   .row button{flex:1 1 42%}#snap{flex:1 1 100%;min-height:58px;font-size:18px}
 }
 .phero{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:4px 4px 18px}
@@ -141,8 +142,13 @@ button{touch-action:manipulation}
 .scene svg{width:100%;height:100%;display:block}
 .scrim{background:linear-gradient(to bottom,rgba(0,0,0,.28),var(--bg) 97%)}
 .pbody{position:relative;padding:22px}
-.close{position:absolute;top:0;right:0;padding:6px 10px;border:none;color:#fff;font-size:18px;text-shadow:0 1px 6px #000}
-.who{margin-top:2px;padding-right:34px}.who h2{color:#fff;text-shadow:0 2px 14px #000b}
+.x{flex:none;width:40px;height:40px;padding:0;border-radius:50%;font-size:18px;line-height:1;display:grid;place-items:center}
+.panel .x{position:sticky;top:10px;float:right;margin:-10px -10px 0 8px;z-index:2;background:#000a;color:#fff;border-color:#fff5}
+.panel .x,.panel .who{min-height:40px}
+.lb .x{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));right:12px;background:#000a;color:#fff;border-color:#fff6;cursor:pointer}
+.chead{position:sticky;top:calc(-1 * var(--pad));z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) 8px;padding:10px 10px 8px var(--pad);background:var(--bg)}
+.chead h2{margin:0;min-width:0;font:700 22px Georgia,serif}
+.who{margin-top:0}.who h2{color:#fff;text-shadow:0 2px 14px #000b}
 #pCount{color:#eef3f8;text-shadow:0 1px 8px #000b}
 .greet{display:grid;gap:8px;margin:16px 0 6px}
 .gr{background:rgba(0,0,0,.36);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:10px 14px;color:#fff}
@@ -153,7 +159,6 @@ body.panel-open .qbar{display:none}
 @media (max-width:700px){.panel{max-height:86vh}.scene,.scrim{height:270px}.gw b{font-size:20px}}
 @media (prefers-reduced-motion:reduce){.panel{animation:none}}
 .sheetBox{width:min(920px,100%);max-height:88vh;overflow:auto}
-.sheetBox h2{margin:0 0 12px;font-family:Georgia,serif}
 .crow{margin:12px 0}.crow b{display:flex;justify-content:space-between;font-weight:400;margin-bottom:4px}
 .bar{height:10px;border-radius:5px;background:var(--track);overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
 .wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
@@ -164,8 +169,9 @@ body.panel-open .qbar{display:none}
 .tip{position:fixed;left:0;top:0;display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--card);border:1px solid var(--line);border-radius:8px;font-size:15px;font-weight:700;pointer-events:none;z-index:7;white-space:nowrap;box-shadow:0 4px 14px #0006}
 .tip img{width:26px;height:18px;object-fit:cover;border-radius:2px}
 .cam{position:fixed;inset:0;background:#030a12ee;display:grid;place-items:center;padding:16px;z-index:5}
-.camBox{width:min(520px,100%);background:var(--bg);color:var(--ink);border-radius:14px;padding:16px;border:1px solid var(--line)}
-.camBox video,.camBox img{width:100%;max-height:56vh;object-fit:cover;border-radius:10px;background:#000;display:block}
+.camBox{--pad:16px;width:min(520px,100%);max-height:94vh;overflow:auto;background:var(--bg);color:var(--ink);border-radius:14px;padding:var(--pad);border:1px solid var(--line)}
+.camBox video,#still,#shImg{width:100%;max-height:56vh;object-fit:cover;border-radius:10px;background:#000;display:block}
+#login{z-index:10}
 .camBox input[type=text]{width:100%;margin-top:12px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 @media (prefers-reduced-motion:reduce){.flag{transition:none}}
@@ -202,11 +208,11 @@ body.panel-open .qbar{display:none}
 
 <div id="login" class="cam hidden" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
   <div class="camBox">
-    <h2 id="loginTitle" style="margin:0 0 6px;font-family:Georgia,serif">WorldFrames</h2>
+    <div class="chead"><h2 id="loginTitle">WorldFrames</h2><button type="button" class="x" id="loginSkip" aria-label="Close">✕</button></div>
     <p class="muted">This collection is private. Enter your owner key to open it.</p>
     <label>Owner key <input id="loginKey" type="password" autocomplete="current-password" /></label>
     <p id="loginMsg" class="muted"></p>
-    <div class="row"><button id="loginGo" class="primary">Log in</button><button id="loginSkip">Just look at the globe</button></div>
+    <div class="row"><button id="loginGo" class="primary">Log in</button></div>
   </div>
 </div>
 
@@ -228,38 +234,36 @@ body.panel-open .qbar{display:none}
 
 <div id="share" class="cam hidden" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
   <div class="camBox">
-    <h2 id="shareTitle" style="margin:0 0 8px;font-family:Georgia,serif">Add shared photo</h2>
+    <div class="chead"><h2 id="shareTitle">Add shared photo</h2><button type="button" class="x" id="shCancel" aria-label="Close">✕</button></div>
     <img id="shImg" alt="Shared photo preview" />
     <p id="shMsg" class="muted"></p>
     <label>Which country? <input id="shQ" type="search" autocomplete="off" placeholder="Search a country…" /></label>
     <ul id="shRes" class="res2"></ul>
-    <div class="row"><button id="shCancel">Cancel</button></div>
   </div>
 </div>
 
 <div id="edit" class="cam hidden" role="dialog" aria-modal="true" aria-labelledby="editTitle">
   <div class="camBox">
-    <h2 id="editTitle" style="margin:0 0 4px;font-family:Georgia,serif">Photo details</h2>
+    <div class="chead"><h2 id="editTitle">Photo details</h2><button type="button" class="x" id="eCancel" aria-label="Close">✕</button></div>
     <label>Who’s in the photo <input id="eWho" type="text" list="people" maxlength="60" /></label>
     <label>Caption <input id="eCap" type="text" maxlength="140" /></label>
     <label>Date <input id="eDate" type="date" /></label>
     <label>Place or event <input id="ePlace" type="text" maxlength="80" /></label>
     <p id="eMsg" class="muted"></p>
-    <div class="row"><button id="eSave" class="primary">Save</button><button id="eCover">Make main photo</button><button id="eCancel">Cancel</button></div>
+    <div class="row"><button id="eSave" class="primary">Save</button><button id="eCover">Make main photo</button></div>
   </div>
 </div>
 
 <div id="sheet" class="cam hidden" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="camBox sheetBox">
-    <h2 id="sheetTitle"></h2>
+    <div class="chead"><h2 id="sheetTitle"></h2><button type="button" class="x" id="sheetClose" aria-label="Close">✕</button></div>
     <div id="sheetBody"></div>
-    <div class="row"><button id="sheetDl" class="primary hidden">Download collage</button><button id="sheetClose">Close</button></div>
+    <div class="row"><button id="sheetDl" class="primary hidden">Download collage</button></div>
   </div>
 </div>
 
 <nav id="bar" class="qbar" aria-label="Quick actions">
   <button id="bSearch"><span class="ic">🔍</span>Search</button>
-  <button id="bAdd" class="primary"><span class="ic">📷</span>Add photo</button>
   <button id="bRand"><span class="ic">🎲</span>Random</button>
   <button id="bMore"><span class="ic">☰</span>More</button>
 </nav>
@@ -268,16 +272,18 @@ body.panel-open .qbar{display:none}
 <aside id="panel" class="panel hidden" role="dialog" aria-modal="true" aria-labelledby="pName">
   <div class="scene" id="scene" aria-hidden="true"></div><div class="scrim"></div>
   <div class="pbody">
-  <button class="close" id="closePanel" aria-label="Close panel">✕</button>
+  <button type="button" class="x" id="closePanel" aria-label="Close">✕</button>
   <div class="who"><img id="pFlag" class="big" alt="" /><h2 id="pName"></h2></div>
   <p id="pCount" class="muted"></p>
   <div id="greet" class="greet"></div>
   <button id="takeBtn" class="primary">Take a photo here</button>
-  <button id="tripBtn" class="ghost">🧳 Travel checklist</button>
-  <button id="nativeBtn" class="ghost hidden">Use phone camera app</button>
+  <div class="acts">
+    <button id="pickBtn">📁 Upload</button>
+    <button id="nativeBtn" class="hidden">📱 Phone camera</button>
+    <button id="tripBtn">🧳 Checklist</button>
+    <button id="wishBtn" class="hidden">☆ Wishlist</button>
+  </div>
   <input id="nativeCam" type="file" accept="image/*" capture="environment" class="hidden" />
-  <button id="pickBtn" class="ghost">Add a photo from your device</button>
-  <button id="wishBtn" class="ghost hidden">☆ Add to wishlist</button>
   <input id="file" type="file" accept="image/*" class="hidden" />
   <div id="gallery" class="gallery"></div>
   <div class="admin">
@@ -292,18 +298,19 @@ body.panel-open .qbar{display:none}
   </div>
 </aside>
 
-<div id="lb" class="lb hidden"><img id="lbImg" alt="Photo" /></div>
+<div id="lb" class="lb hidden"><button type="button" class="x" id="lbClose" aria-label="Close">✕</button><img id="lbImg" alt="Photo" /></div>
 
 <div id="tip" class="tip hidden"></div>
 
-<div id="cam" class="cam hidden">
+<div id="cam" class="cam hidden" role="dialog" aria-modal="true" aria-labelledby="camTitle">
   <div class="camBox">
+    <div class="chead"><h2 id="camTitle">Add a photo</h2><button type="button" class="x" id="camClose" aria-label="Close">✕</button></div>
     <video id="video" autoplay playsinline muted></video>
     <img id="still" class="hidden" alt="Captured photo" />
-    <input id="person" type="text" list="people" placeholder="Who’s in the photo with you? (optional)" maxlength="60" />
+    <input id="person" type="text" list="people" placeholder="Who’s with you? (optional)" maxlength="60" />
     <div id="chips" class="chips"></div>
     <datalist id="people"></datalist>
-    <details class="more"><summary>More details</summary>
+    <details id="camMore" class="more"><summary>More details</summary>
       <label>Caption <input id="cCap" type="text" maxlength="140" /></label>
       <label>Date <input id="cDate" type="date" /></label>
       <label>Place or event <input id="cPlace" type="text" maxlength="80" /></label>
@@ -318,7 +325,6 @@ body.panel-open .qbar{display:none}
       <button id="rotBtn" class="hidden">Rotate ↻</button>
       <button id="cropBtn" class="hidden">Crop: Original</button>
       <button id="save" class="primary hidden">Save to <span id="saveName"></span></button>
-      <button id="camClose">Cancel</button>
     </div>
   </div>
 </div>
@@ -479,7 +485,7 @@ addEventListener('pointermove', (e) => {
   mx = e.clientX; my = e.clientY;
   const tip = $('tip');
   if (!tip.classList.contains('hidden')) tip.style.transform = `translate(${mx + 16}px,${my + 16}px)`;
-  if (e.buttons || (e.target.closest && e.target.closest('#panel,#cam,#lb'))) return hideTip();
+  if (e.buttons || !(e.target.closest && e.target.closest('#globe'))) return hideTip();   // no country label over popups or buttons
   clearTimeout(probeT); probeT = setTimeout(probe, 60);   // settle on the final position
   const n = performance.now();
   if (n - lastProbe >= 40) { lastProbe = n; probe(); }
@@ -575,7 +581,8 @@ function drawGallery(code, rows0) {
       d.className = 'del'; d.textContent = '✕'; d.title = 'Delete this photo'; d.setAttribute('aria-label', 'Delete this photo');
       d.onclick = async () => {
         if (!confirm('Delete this photo for good?')) return;
-        const resp = await fetch('/api/memories?id=' + r.id, { method: 'DELETE', headers: { 'x-admin-key': adminKey } });
+        const resp = await fetch('/api/memories?id=' + r.id, { method: 'DELETE', headers: { 'x-admin-key': adminKey } }).catch(() => null);
+        if (!resp) { toast('No connection. The photo was not deleted.'); return; }
         if (!resp.ok) { $('adminMsg').textContent = resp.status === 401 ? 'Owner key rejected. Log out and log in again.' : 'Couldn’t delete the photo.'; return; }
         $('adminMsg').textContent = 'Photo deleted.';
         if (window.caches) caches.open('wf-photos-v1').then((c) => { c.delete(r.img); c.delete(r.thumb); });
@@ -667,7 +674,6 @@ const CONT = {"af":"AS","ao":"AF","al":"EU","ae":"AS","ar":"SA","am":"AS","aq":"
 const CNAMES = { AF: 'Africa', AN: 'Antarctica', AS: 'Asia', EU: 'Europe', NA: 'North America', OC: 'Oceania', SA: 'South America' };
 const sheetEl = (title) => { $('sheetTitle').textContent = title; $('sheetBody').textContent = ''; $('sheetBody').className = ''; $('sheetDl').classList.add('hidden'); $('sheet').classList.remove('hidden'); };
 $('sheetClose').onclick = () => $('sheet').classList.add('hidden');
-addEventListener('keydown', (e) => { if (e.key === 'Escape') $('sheet').classList.add('hidden'); });
 $('rndBtn').onclick = () => {
   const sc = names.filter((c) => inScope(c.code)), open = sc.filter((c) => !visited.has(c.code));
   const pool = open.length ? open : sc;
@@ -745,8 +751,9 @@ async function saveEdit(cover) {
   if (!editing) return;
   $('eMsg').textContent = 'Saving…';
   const resp = await fetch('/api/memories?id=' + editing.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
-    body: JSON.stringify({ person: $('eWho').value.trim() || null, caption: $('eCap').value.trim() || null, taken_on: $('eDate').value || null, place: $('ePlace').value.trim() || null, cover: cover === true }) });
-  if (resp.status === 401) { adminKey = ''; try { localStorage.removeItem('wfAdmin'); } catch (e) {} adminUI(); $('eMsg').textContent = 'Owner key rejected. Cancel, log in again and retry.'; return; }
+    body: JSON.stringify({ person: $('eWho').value.trim() || null, caption: $('eCap').value.trim() || null, taken_on: $('eDate').value || null, place: $('ePlace').value.trim() || null, cover: cover === true }) }).catch(() => null);
+  if (!resp) { $('eMsg').textContent = 'No connection. Try again.'; return; }
+  if (resp.status === 401) { adminKey = ''; try { localStorage.removeItem('wfAdmin'); } catch (e) {} adminUI(); $('eMsg').textContent = 'Owner key rejected. Close this, log in again and retry.'; return; }
   if (!resp.ok) { $('eMsg').textContent = 'Couldn’t save. Try again.'; return; }
   $('edit').classList.add('hidden'); editing = null;
   await Promise.all([gallery(cur.code), refresh()]);
@@ -754,7 +761,6 @@ async function saveEdit(cover) {
 $('eSave').onclick = () => saveEdit(false);
 $('eCover').onclick = () => saveEdit(true);
 $('eCancel').onclick = () => $('edit').classList.add('hidden');
-addEventListener('keydown', (e) => { if (e.key === 'Escape') $('edit').classList.add('hidden'); });
 
 $('bkBtn').onclick = async () => {
   sheetEl('Backup');
@@ -790,7 +796,8 @@ function updateWishBtn() {
   if (!cur) return;
   const b = $('wishBtn');
   b.classList.toggle('hidden', visited.has(cur.code) || !adminKey);
-  b.textContent = wish.has(cur.code) ? '★ On your wishlist (tap to remove)' : '☆ Add to wishlist';
+  b.textContent = wish.has(cur.code) ? '★ Wishlisted' : '☆ Wishlist';
+  b.setAttribute('aria-pressed', String(wish.has(cur.code)));
 }
 $('wishBtn').onclick = async () => {
   if (!cur || !adminKey) return;
@@ -803,7 +810,7 @@ $('wishBtn').onclick = async () => {
 $('wishListBtn').onclick = () => {
   sheetEl('Wishlist');
   const list = names.filter((c) => wish.has(c.code) && !visited.has(c.code)), body = $('sheetBody');
-  if (!list.length) { body.textContent = 'Nothing here yet. Open a country and tap “Add to wishlist”.'; return; }
+  if (!list.length) { body.textContent = 'Nothing here yet. Open a country and tap “☆ Wishlist”.'; return; }
   list.forEach((c) => {
     const b = document.createElement('button'), im = document.createElement('img');
     b.className = 'wrow'; im.src = flagSrc(c.code); im.alt = ''; b.append(im, c.f.properties.name);
@@ -864,6 +871,8 @@ async function tryBio(auto) {
   hideLock(); afterLogin();
 }
 $('lockGo').onclick = () => tryBio(false);
+$('lockKey').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('lockKeyGo').click(); });
+$('adminKey').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('adminGo').click(); });
 $('lockKeyGo').onclick = async () => {
   const key = $('lockKey').value.trim(); if (!key) return;
   $('lockMsg').textContent = 'Checking…';
@@ -874,7 +883,7 @@ const waitUnlock = () => (locked ? new Promise((res) => { lockResolve = res; }) 
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) hiddenAt = Date.now();
-  else if (ls.get('wfBio') && hiddenAt && Date.now() - hiddenAt > 300000) { locked = true; adminKey = ''; cache = []; fetch('/api/login', { method: 'DELETE' }).catch(() => {}); adminUI(); showLock(); tryBio(true); }   // away for 5 minutes: logged out
+  else if (ls.get('wfBio') && hiddenAt && Date.now() - hiddenAt > 300000) { locked = true; adminKey = ''; cache = []; $('camClose').click(); fetch('/api/login', { method: 'DELETE' }).catch(() => {}); adminUI(); showLock(); tryBio(true); }   // away for 5 minutes: logged out
 });
 
 function renderPeople(rows) {
@@ -942,7 +951,6 @@ $('evBtn').onclick = () => {
 };
 
 $('bSearch').onclick = () => { $('q').focus(); scrollTo(0, 0); };
-$('bAdd').onclick = () => { if (!cur || $('panel').classList.contains('hidden')) { toast('Tap a country on the globe first.'); return; } $('takeBtn').click(); };
 $('bRand').onclick = () => $('rndBtn').click();
 
 let sharedFiles = [];
@@ -1031,7 +1039,14 @@ $('menuBtn').onclick = toggleMenu;
 $('bMore').onclick = toggleMenu;
 document.addEventListener('click', (e) => { if (!e.target.closest('.menuWrap, #bMore')) closeMenu(); });
 $('menu').addEventListener('click', (e) => { if (e.target.closest('button')) closeMenu(); });
-addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenu(); });
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !$('lock').classList.contains('hidden')) return;
+  const top = [['trip', 'tClose'], ['lb', 'lbClose'], ['cam', 'camClose'], ['edit', 'eCancel'], ['share', 'shCancel'], ['sheet', 'sheetClose'], ['login', 'loginSkip']]
+    .find(([id]) => $(id) && !$(id).classList.contains('hidden'));
+  if (top) $(top[1]).click();
+  else if (!$('menu').classList.contains('hidden')) closeMenu();
+  else if (!$('panel').classList.contains('hidden')) $('closePanel').click();
+});
 
 // ---- country card: themed scene + greetings ----
 const LANGS = {"ar":["Arabic","مرحبا","شكرًا"],"es":["Spanish","Hola","Gracias"],"fr":["French","Bonjour","Merci"],"pt":["Portuguese","Olá","Obrigado"],"de":["German","Hallo","Danke"],"it":["Italian","Ciao","Grazie"],"ru":["Russian","Привет","Спасибо"],"zh":["Chinese","你好","谢谢"],"ja":["Japanese","こんにちは","ありがとう"],"ko":["Korean","안녕하세요","감사합니다"],"hi":["Hindi","नमस्ते","धन्यवाद"],"bn":["Bengali","হ্যালো","ধন্যবাদ"],"ur":["Urdu","السلام علیکم","شکریہ"],"fa":["Persian","سلام","ممنون"],"tr":["Turkish","Merhaba","Teşekkürler"],"sw":["Swahili","Hujambo","Asante"],"am":["Amharic","ሰላም","አመሰግናለሁ"],"ti":["Tigrinya","ሰላም","የቐንየለይ"],"so":["Somali","Salaan","Mahadsanid"],"ha":["Hausa","Sannu","Na gode"],"yo":["Yoruba","Bawo","Ẹ ṣé"],"zu":["Zulu","Sawubona","Ngiyabonga"],"af":["Afrikaans","Hallo","Dankie"],"nl":["Dutch","Hallo","Dank je"],"el":["Greek","Γεια σου","Ευχαριστώ"],"pl":["Polish","Cześć","Dziękuję"],"cs":["Czech","Ahoj","Děkuji"],"sk":["Slovak","Ahoj","Ďakujem"],"hu":["Hungarian","Szia","Köszönöm"],"ro":["Romanian","Salut","Mulțumesc"],"bg":["Bulgarian","Здравей","Благодаря"],"sr":["Serbian","Здраво","Хвала"],"hr":["Croatian","Bok","Hvala"],"bs":["Bosnian","Zdravo","Hvala"],"sl":["Slovene","Živjo","Hvala"],"mk":["Macedonian","Здраво","Благодарам"],"sq":["Albanian","Përshëndetje","Faleminderit"],"uk":["Ukrainian","Привіт","Дякую"],"be":["Belarusian","Прывітанне","Дзякуй"],"lt":["Lithuanian","Labas","Ačiū"],"lv":["Latvian","Sveiki","Paldies"],"et":["Estonian","Tere","Aitäh"],"fi":["Finnish","Hei","Kiitos"],"sv":["Swedish","Hej","Tack"],"no":["Norwegian","Hei","Takk"],"da":["Danish","Hej","Tak"],"is":["Icelandic","Halló","Takk"],"he":["Hebrew","שלום","תודה"],"hy":["Armenian","Բարեւ","Շնորհակալություն"],"ka":["Georgian","გამარჯობა","მადლობა"],"az":["Azerbaijani","Salam","Təşəkkür edirəm"],"kk":["Kazakh","Сәлем","Рақмет"],"uz":["Uzbek","Salom","Rahmat"],"ky":["Kyrgyz","Салам","Рахмат"],"tg":["Tajik","Салом","Раҳмат"],"tk":["Turkmen","Salam","Sag bol"],"mn":["Mongolian","Сайн уу","Баярлалаа"],"th":["Thai","สวัสดี","ขอบคุณ"],"vi":["Vietnamese","Xin chào","Cảm ơn"],"km":["Khmer","សួស្តី","អរគុណ"],"lo":["Lao","ສະບາຍດີ","ຂອບໃຈ"],"my":["Burmese","မင်္ဂလာပါ","ကျေးဇူးတင်ပါတယ်"],"ms":["Malay","Halo","Terima kasih"],"id":["Indonesian","Halo","Terima kasih"],"fil":["Filipino","Kumusta","Salamat"],"tet":["Tetum","Olá","Obrigadu"],"si":["Sinhala","ආයුබෝවන්","ස්තූතියි"],"ne":["Nepali","नमस्ते","धन्यवाद"],"dz":["Dzongkha","Kuzuzangpo la","Kadrin chhe"],"dv":["Dhivehi","އައްސަލާމް ޢަލައިކުމް","ޝުކުރިއްޔާ"],"ps":["Pashto","سلام","مننه"],"mi":["Māori","Kia ora","Ngā mihi"],"sm":["Samoan","Talofa","Fa’afetai"],"to":["Tongan","Mālō e lelei","Mālō ʻaupito"],"fj":["Fijian","Bula","Vinaka"],"rw":["Kinyarwanda","Muraho","Murakoze"],"rn":["Kirundi","Amahoro","Murakoze"],"mg":["Malagasy","Salama","Misaotra"],"sn":["Shona","Mhoro","Ndatenda"],"tn":["Tswana","Dumela","Ke a leboga"],"st":["Sesotho","Lumela","Kea leboha"],"ny":["Chichewa","Moni","Zikomo"],"wo":["Wolof","Nanga def","Jërëjëf"],"ln":["Lingala","Mbote","Matondi"],"sg":["Sango","Balao","Mbarsi"],"ht":["Haitian Creole","Bonjou","Mèsi"],"cr":["Creole","Bonzour","Mersi"],"gn":["Guarani","Mba’éichapa","Aguyje"],"qu":["Quechua","Allillanchu","Sulpayki"],"mt":["Maltese","Bonġu","Grazzi"],"ca":["Catalan","Hola","Gràcies"],"kl":["Greenlandic","Aluu","Qujanaq"],"tpi":["Tok Pisin","Halo","Tenkyu"],"bi":["Bislama","Halo","Tangkyu"],"en":["English","Hello","Thank you"]};
@@ -1089,10 +1104,8 @@ function renderGreet(code) {
   });
 }
 $('pback').onclick = () => $('closePanel').click();
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('panel').classList.contains('hidden') && !document.querySelector('.cam:not(.hidden), .lb:not(.hidden), .lock:not(.hidden)')) $('closePanel').click(); });
 
 $('lb').onclick = () => $('lb').classList.add('hidden');
-addEventListener('keydown', (e) => { if (e.key === 'Escape') $('lb').classList.add('hidden'); });
 $('closePanel').onclick = () => { $('panel').classList.add('hidden'); $('pback').classList.add('hidden'); document.body.classList.remove('panel-open'); selected = null; world.ringsData([]); };
 
 // ---- photos ----
@@ -1111,7 +1124,8 @@ async function savePhoto(dataUrl, person, extra = {}, onProgress) {
   if (out === 'queued') toast('No signal. Saved on this device and will upload automatically.'); else { navigator.vibrate && navigator.vibrate(20); flushQueue(); }
 }
 let stream = null, facing = 'user', shot = null;
-const stop = () => { stream && stream.getTracks().forEach((t) => t.stop()); stream = null; };
+let camTok = 0;
+const stop = () => { camTok++; stream && stream.getTracks().forEach((t) => t.stop()); stream = null; };
 function ui(captured) {
   $('video').classList.toggle('hidden', captured); $('still').classList.toggle('hidden', !captured);
   ['snap', 'flip'].forEach((i) => $(i).classList.toggle('hidden', captured));
@@ -1119,10 +1133,14 @@ function ui(captured) {
 }
 async function openStream() {
   stop();
-  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: false }); $('video').srcObject = stream; $('camMsg').textContent = ''; }
-  catch { $('camMsg').textContent = 'Camera is blocked or unavailable. Allow camera access in your browser settings, or cancel and use “Add a photo from your device”.'; }
+  const tok = camTok;
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: false });
+    if (tok !== camTok) return s.getTracks().forEach((t) => t.stop());   // closed while the camera was still starting
+    stream = s; $('video').srcObject = s; $('camMsg').textContent = '';
+  } catch { if (tok === camTok) $('camMsg').textContent = 'Camera is blocked or unavailable. Allow camera access in your browser settings, or close this and use “Upload”.'; }
 }
-$('takeBtn').onclick = () => { if (!adminKey) return needKey(); $('saveName').textContent = cur.name; prefillCam(); $('keepOpen').checked = ls.get('wfKeep') === '1' || !!getEv().on; document.querySelector('.more').open = !!getEv().on; shot = null; ui(false); $('cam').classList.remove('hidden'); openStream(); };
+$('takeBtn').onclick = () => { if (!adminKey) return needKey(); $('saveName').textContent = cur.name; prefillCam(); $('keepOpen').checked = ls.get('wfKeep') === '1' || !!getEv().on; $('camMore').open = !!getEv().on; $('camTitle').textContent = cur.name; $('camMsg').textContent = ''; shot = null; ui(false); $('cam').classList.remove('hidden'); openStream(); };
 $('flip').onclick = () => { facing = facing === 'user' ? 'environment' : 'user'; openStream(); };
 $('camClose').onclick = () => { stop(); $('cam').classList.add('hidden'); };
 $('snap').onclick = async () => {
@@ -1134,8 +1152,8 @@ $('retake').onclick = () => { shot = null; ui(false); };
 $('save').onclick = async () => {
   if (!shot) return;
   $('save').disabled = true; $('camMsg').textContent = 'Saving…'; $('upWrap').classList.remove('hidden'); $('upFill').style.width = '0%';
-  try { await savePhoto(shot, $('person').value.trim(), { caption: $('cCap').value.trim() || null, taken_on: $('cDate').value || null, place: $('cPlace').value.trim() || null }, upProgress); $('person').value = ''; $('cCap').value = ''; $('camMsg').textContent = ''; if ($('keepOpen').checked) { shot = null; ui(false); prefillCam(); toast('Saved. Ready for the next photo.'); if (!stream) openStream(); } else { $('cPlace').value = ''; stop(); $('cam').classList.add('hidden'); } }
-  catch (e) { $('camMsg').textContent = e.message === 'key' ? 'Owner key rejected. Cancel, log in again and retry.' : 'Couldn’t save the photo: ' + e.message + '. Tap Save to try again.'; }
+  try { await savePhoto(shot, $('person').value.trim(), { caption: $('cCap').value.trim() || null, taken_on: $('cDate').value || null, place: $('cPlace').value.trim() || null }, upProgress); $('person').value = ''; $('cCap').value = ''; $('camMsg').textContent = ''; if ($('keepOpen').checked) { shot = null; ui(false); prefillCam(); toast('Saved. Ready for the next photo.'); if (!stream && !$('cam').classList.contains('hidden')) openStream(); } else { $('cPlace').value = ''; stop(); $('cam').classList.add('hidden'); } }
+  catch (e) { $('camMsg').textContent = e.message === 'key' ? 'Owner key rejected. Close this, log in again and retry.' : 'Couldn’t save the photo: ' + e.message + '. Tap Save to try again.'; }
   $('upWrap').classList.add('hidden'); $('save').disabled = false;
 };
 $('pickBtn').onclick = () => (adminKey ? $('file').click() : needKey());
@@ -1144,21 +1162,24 @@ $('file').onchange = async (e) => {
   const url = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
   const small = await shrink(url); e.target.value = '';
   if (!small) { $('pCount').textContent = 'That file couldn’t be read as a photo. Try a JPG or PNG.'; return; }
-  try { await savePhoto(small, '', evFields(new Date(f.lastModified).toLocaleDateString('en-CA')), (p) => { $('pCount').textContent = 'Uploading… ' + Math.round(p * 100) + '%'; }); const mine = (await all()).filter((x) => x.code === cur.code); if (mine.length && !getEv().on) openEdit(mine[mine.length - 1]); } catch (err) { $('pCount').textContent = err.message === 'key' ? 'Owner key rejected. Log in again.' : 'Couldn’t save the photo: ' + err.message + '.'; }
+  try { await savePhoto(small, '', evFields(new Date(f.lastModified).toLocaleDateString('en-CA')), (p) => { $('pCount').textContent = 'Uploading… ' + Math.round(p * 100) + '%'; }); const mine = (await all()).filter((x) => x.code === cur.code); if (mine.length && !mine[mine.length - 1].queued && !getEv().on) openEdit(mine[mine.length - 1]); } catch (err) { $('pCount').textContent = err.message === 'key' ? 'Owner key rejected. Log in again.' : 'Couldn’t save the photo: ' + err.message + '.'; }
 };
 $('nativeCam').onchange = $('file').onchange;
 $('nativeBtn').onclick = () => (adminKey ? $('nativeCam').click() : needKey());
 if (matchMedia('(pointer:coarse)').matches) $('nativeBtn').classList.remove('hidden');
-// click outside a pop-up to close it (a drag that starts inside doesn't count)
-[['sheet', () => $('sheet').classList.add('hidden')], ['edit', () => $('edit').classList.add('hidden')], ['cam', () => { if (!shot) $('camClose').click(); }]].forEach(([id, close]) => {
-  const el = $(id); let down = false;
-  el.addEventListener('pointerdown', (e) => { down = e.target === el; });
-  el.addEventListener('click', (e) => { if (down && e.target === el) close(); down = false; });
-});
 if (locked) { fetch('/api/login', { method: 'DELETE' }).catch(() => {}); showLock(); tryBio(true); } else refresh();
 </script>
 <script src="/travel-data.js"></script>
 <script src="/travel-new.js"></script>
 <script src="/travel.js"></script>
+<script>
+// click outside a pop-up to close it (a drag that starts inside doesn't count)
+[['sheet', () => $('sheet').classList.add('hidden')], ['edit', () => $('edit').classList.add('hidden')], ['trip', () => $('tClose').click()], ['cam', () => { if (!shot) $('camClose').click(); }]].forEach(([id, close]) => {
+  const el = $(id); let down = false;
+  if (!el) return;
+  el.addEventListener('pointerdown', (e) => { down = e.target === el; });
+  el.addEventListener('click', (e) => { if (down && e.target === el) close(); down = false; });
+});
+</script>
 </body>
 </html>

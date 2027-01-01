@@ -13,7 +13,7 @@ export default async function handler(req, res) {
       : await sql`select encode(image, 'base64') as b64 from memories where id = ${id}`;
     if (!rows.length) return res.status(404).send('Not found');
     res.setHeader('Content-Type', 'image/jpeg');
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
     return res.status(200).send(Buffer.from(rows[0].b64, 'base64'));
   } catch (err) {
     console.error(err);

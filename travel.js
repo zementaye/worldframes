@@ -4,8 +4,7 @@
   const style = document.createElement('style');
   style.textContent = `
   #trip{z-index:8}
-  .tripBox{width:min(560px,100%);max-height:90vh;overflow:auto}
-  .tripBox h2{margin:0;font-family:Georgia,serif}
+  .tripBox{width:min(560px,100%)}
   .tripBox h3{margin:18px 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
   .tripBox select,.tripBox input[type=text]{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
   .tripBox select{margin-top:10px}
@@ -22,7 +21,7 @@
   box.id = 'trip'; box.className = 'cam hidden';
   box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'tTitle');
   box.innerHTML = `<div class="camBox tripBox">
-    <h2 id="tTitle"></h2><p id="tCount" class="muted"></p>
+    <div class="chead"><h2 id="tTitle"></h2><button type="button" class="x" id="tClose" aria-label="Close">✕</button></div><p id="tCount" class="muted"></p>
     <div id="tBar" class="bar"><i id="tFill"></i></div>
     <select id="tCity" aria-label="City"></select>
     <p id="tMsg" class="muted"></p>
@@ -33,7 +32,6 @@
     <div id="tSug"></div>
     <details id="tOld" class="more"><summary>The well-known ones</summary><div id="tKnown"></div></details>
     <p class="muted"><a id="tGuide" target="_blank" rel="noopener">Read the free travel guide</a></p>
-    <div class="row"><button id="tClose">Close</button></div>
   </div>`;
   document.body.append(box);
 
@@ -97,7 +95,7 @@
     const i = document.createElement('input'), ok = document.createElement('button'), no = document.createElement('button');
     i.type = 'text'; i.id = 'tEdit'; i.maxLength = 160; i.value = draft; i.setAttribute('aria-label', 'Edit task');
     i.oninput = () => (draft = i.value);
-    ok.textContent = 'Save'; no.textContent = 'Cancel';
+    ok.textContent = 'Save'; no.textContent = '✕'; no.setAttribute('aria-label', 'Stop editing');
     const stop = () => { editing = null; render(); };
     const save = () => rename(row, i.value.trim());
     ok.onclick = save; no.onclick = stop;
@@ -149,7 +147,7 @@
   function fillCities() {
     const sel = $('tCity'); sel.textContent = '';
     const known = Object.keys((TRAVEL[country.code] || { C: {} }).C);
-    const extra = rows.filter((r) => r.code === country.code && r.city && !known.includes(r.city)).map((r) => r.city);
+    const extra = rows.filter((r) => r.code === country.code).map((r) => r.city).concat(city).filter((c) => c && c !== '+' && !known.includes(c));
     const opt = (v, t) => sel.append(new Option(t, v));
     opt('', 'Whole country');
     [...known, ...new Set(extra)].forEach((c) => opt(c, c));
@@ -180,7 +178,6 @@
   $('tAddBtn').onclick = addTask;
   $('tNew').onkeydown = (e) => { if (e.key === 'Enter') addTask(); };
   $('tClose').onclick = close;
-  addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   addEventListener('online', () => flush());
   $('tripBtn').onclick = open;
 })();
